@@ -109,7 +109,7 @@
     <Compile Include="Net\WinditApi.cs" />
     <Compile Include="Net\WebSession.cs" />
     <Compile Include="Net\WebFeed.cs" />
-    <Compile Include="Net\Recaptcha.cs" />
+    <Compile Include="Net\WebLoginEngine.cs" />
     <Compile Include="Net\WkwpNative.cs" />
     <Compile Include="Controls\WebKitView.cs" />
     <Compile Include="Services\SettingsService.cs" />

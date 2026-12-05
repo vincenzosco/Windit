@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Navigation;
+using System.Windows.Threading;
 using Microsoft.Phone.Controls;
 using Windit.Logging;
 using Windit.Net;
@@ -9,17 +10,21 @@ using Windit.Util;
 namespace Windit.Views
 {
     /// <summary>
-    /// Sign-in page. Primary flow: username/email + password against reddit's
-    /// auth servers (password grant — requires a "script" app client configured
-    /// in settings; reddit rejects password auth for any other client type).
-    /// Fallback flow: OAuth web login in the in-app browser (user types on
-    /// reddit's own login page). Both end with a clear success/error feedback.
+    /// Sign-in page. The native form at the top takes username/email and
+    /// password; the sign-in itself runs through reddit's real web login flow
+    /// inside the in-app WebKit view (see WebLoginEngine): the real reCAPTCHA
+    /// widget executes there and the form goes to the same endpoint the
+    /// website uses. No OAuth app registration is involved.
+    ///
+    /// The in-page form (second button) lets the user type the credentials
+    /// directly in the web view instead of the native form.
     /// </summary>
     public partial class LoginPage : PhoneApplicationPage
     {
-        private string _state;
         private bool _busy;
-        private string _pendingRedirect;
+        private bool _injected;
+        private bool _autoSubmit;
+        private DispatcherTimer _poll;
 
         public LoginPage()
         {
@@ -33,190 +38,205 @@ namespace Windit.Views
             AppLog.LogNavigation("LoginPage", NavigationService.CurrentSource.ToString());
         }
 
-        // ------------------------------------------------------------ password
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            StopPolling();
+            base.OnNavigatedFrom(e);
+        }
 
-        private async void Login_Click(object sender, RoutedEventArgs e)
+        // ------------------------------------------------------------ entries
+
+        /// <summary>Sign in with the credentials typed into the native form.</summary>
+        private void Login_Click(object sender, RoutedEventArgs e)
+        {
+            string user = (UsernameBox.Text ?? string.Empty).Trim();
+            string pass = PasswordBox.Password;
+            if (user.Length == 0 || pass.Length == 0)
+            {
+                ShowStatus(L10n.T("str_login_missing"));
+                return;
+            }
+            StartWebLogin(user, pass);
+        }
+
+        /// <summary>Sign in typing directly on the web form inside the view.</summary>
+        private void WebLogin_Click(object sender, RoutedEventArgs e)
+        {
+            StartWebLogin(null, null);
+        }
+
+        // ------------------------------------------------------------ flow
+
+        private void StartWebLogin(string username, string password)
         {
             if (_busy)
             {
                 return;
             }
             _busy = true;
+            _injected = false;
+            _autoSubmit = username != null;
             LoginButton.IsEnabled = false;
             WebLoginButton.IsEnabled = false;
-            ShowStatus(L10n.T("str_logging_in"));
-            try
-            {
-                string error = await AuthService.LoginWithPasswordAsync(
-                    (UsernameBox.Text ?? string.Empty).Trim(),
-                    PasswordBox.Password);
-                if (error == null)
-                {
-                    // Password login won the race: discard any queued web
-                    // redirect so its stale code cannot switch the account.
-                    _pendingRedirect = null;
-                    string user = AuthService.Username ?? "?";
-                    AppLog.I("auth", "login_ok", "password login completed as u/" + user);
-                    MessageBox.Show(L10n.Format("str_login_success", user),
-                        L10n.T("str_sign_in"), MessageBoxButton.OK);
-                    if (NavigationService.CanGoBack)
-                    {
-                        NavigationService.GoBack();
-                    }
-                    return;
-                }
-                AppLog.W("auth", "login_failed", error);
-                ShowStatus(error);
-                MessageBox.Show(error, L10n.T("str_sign_in"), MessageBoxButton.OK);
-            }
-            catch (Exception ex)
-            {
-                AppLog.LogException("auth", "login_ui", ex);
-                ShowStatus(L10n.T("str_login_network"));
-            }
-            finally
-            {
-                _busy = false;
-                LoginButton.IsEnabled = true;
-                WebLoginButton.IsEnabled = true;
-                DrainPendingRedirect();
-            }
-        }
-
-        // ------------------------------------------------------------ web flow
-
-        private void WebLogin_Click(object sender, RoutedEventArgs e)
-        {
-            if (_busy)
-            {
-                return;
-            }
-            _state = Guid.NewGuid().ToString("N");
             BrowserPanel.Visibility = Visibility.Visible;
-            string url = AuthService.BuildAuthorizeUrl(_state);
-            AppLog.I("auth", "authorize", "opening windit authorize page");
+            ShowStatus(L10n.T("str_logging_in"));
+            AppLog.I("auth", "web_login_start", _autoSubmit
+                ? "web login with app form values"
+                : "web login with in-page form");
             try
             {
-                Browser.LoadUrl(url);
+                // Store the credentials for the post-load submit step.
+                _pendingUser = username;
+                _pendingPass = password;
+                Browser.LoadUrl(WebLoginEngine.EntryUrl);
             }
             catch (Exception ex)
             {
-                AppLog.LogException("auth", "authorize_open", ex);
-                ShowStatus(L10n.T("str_login_network"));
+                AppLog.LogException("auth", "web_login_open", ex);
+                FinishLogin(L10n.T("str_login_network"));
             }
         }
 
-        private async void Browser_LoadFinished(object sender, string url)
+        private string _pendingUser;
+        private string _pendingPass;
+
+        private void Browser_LoadFinished(object sender, string url)
         {
-            if (string.IsNullOrEmpty(url))
+            if (!_busy || _injected || string.IsNullOrEmpty(url))
             {
                 return;
             }
-            if (_busy)
-            {
-                // An auth request is in flight: never drop an OAuth redirect -
-                // its authorization code is single-use and LoadFinished does
-                // not re-fire for this URL. Queue it and process it when the
-                // current request completes; ordinary navigations are ignorable.
-                if (!string.IsNullOrEmpty(ExtractQueryValue(url, "code")))
-                {
-                    _pendingRedirect = url;
-                }
-                return;
-            }
+            _injected = true;
+            AppLog.D("auth", "web_login_page", url.Split('?')[0]);
             try
             {
-                // Never log the raw redirect URL: it carries the single-use
-                // authorization code and state. Log the origin/path only.
-                AppLog.D("auth", "browser_nav", url.Split('?')[0]);
-                string code = ExtractQueryValue(url, "code");
-                if (string.IsNullOrEmpty(code))
+                Browser.RunScript(WebLoginEngine.BuildBootstrapScript());
+                if (_autoSubmit)
                 {
-                    return;
+                    Browser.RunScript(WebLoginEngine.BuildSubmitScript(_pendingUser, _pendingPass));
+                    _pendingUser = null;
+                    _pendingPass = null;
                 }
-
-                // STRICT state binding: the redirect must carry the exact state
-                // this page generated; a missing or different state is rejected
-                string state = ExtractQueryValue(url, "state");
-                if (string.IsNullOrEmpty(state) || state != _state)
-                {
-                    // Do not log the received state value either.
-                    AppLog.W("auth", "state_mismatch", "oauth state mismatch, ignoring code");
-                    ShowStatus(L10n.Format("str_login_failed", "state"));
-                    return;
-                }
-
-                _busy = true;
-                LoginButton.IsEnabled = false;
-                WebLoginButton.IsEnabled = false;
-                ShowStatus(L10n.T("str_logging_in"));
-                bool ok = await AuthService.ExchangeCodeAsync(code);
-                if (ok)
-                {
-                    string user = AuthService.Username ?? "?";
-                    AppLog.I("auth", "login_ok", "login completed as u/" + user);
-                    MessageBox.Show(L10n.Format("str_login_success", user),
-                        L10n.T("str_sign_in"), MessageBoxButton.OK);
-                    if (NavigationService.CanGoBack)
-                    {
-                        NavigationService.GoBack();
-                    }
-                }
-                else
-                {
-                    AppLog.W("auth", "login_failed", "code exchange failed");
-                    ShowStatus(L10n.Format("str_login_failed", "code"));
-                }
+                StartPolling();
             }
             catch (Exception ex)
             {
-                AppLog.LogException("auth", "login", ex);
-                ShowStatus(L10n.T("str_login_network"));
-            }
-            finally
-            {
-                _busy = false;
-                LoginButton.IsEnabled = true;
-                WebLoginButton.IsEnabled = true;
-                DrainPendingRedirect();
-            }
-        }
-
-        /// <summary>Processes a redirect that arrived while another auth
-        /// request was in flight (see Browser_LoadFinished).</summary>
-        private void DrainPendingRedirect()
-        {
-            string pending = _pendingRedirect;
-            _pendingRedirect = null;
-            if (!string.IsNullOrEmpty(pending))
-            {
-                Browser_LoadFinished(null, pending);
+                AppLog.LogException("auth", "web_login_inject", ex);
+                FinishLogin(L10n.T("str_login_network"));
             }
         }
 
         private void Browser_LoadFailed(object sender, string message)
         {
-            AppLog.W("auth", "browser_load_failed", message ?? "unknown");
+            AppLog.W("auth", "web_login_load_failed", message ?? "unknown");
+            if (_busy)
+            {
+                FinishLogin(L10n.T("str_login_network"));
+            }
         }
 
-        private static string ExtractQueryValue(string uri, string name)
+        // ------------------------------------------------------------ polling
+
+        private void StartPolling()
         {
-            int question = uri.IndexOf('?');
-            if (question < 0)
+            StopPolling();
+            _poll = new DispatcherTimer();
+            _poll.Interval = TimeSpan.FromMilliseconds(1200);
+            _poll.Tick += Poll_Tick;
+            _poll.Start();
+        }
+
+        private void StopPolling()
+        {
+            if (_poll != null)
             {
-                return null;
+                _poll.Stop();
+                _poll = null;
             }
-            string query = uri.Substring(question + 1);
-            string[] parts = query.Split('&', '#');
-            for (int i = 0; i < parts.Length; i++)
+        }
+
+        private void Poll_Tick(object sender, EventArgs e)
+        {
+            if (!_busy)
             {
-                int eq = parts[i].IndexOf('=');
-                if (eq > 0 && parts[i].Substring(0, eq) == name)
+                StopPolling();
+                return;
+            }
+            string json;
+            try
+            {
+                json = Browser.RunScript("window.__winditResult || ''");
+            }
+            catch (Exception)
+            {
+                // The engine can be briefly busy while loading the widget.
+                return;
+            }
+            WebLoginEngine.Result result = WebLoginEngine.ParseResult(json);
+            if (result == null)
+            {
+                return;
+            }
+            StopPolling();
+            if (result.Ok)
+            {
+                ShowStatus(L10n.T("str_logging_in"));
+                bool ok = AuthService.AdoptWebLogin(
+                    result.Token, result.Expires, result.Username);
+                if (ok)
                 {
-                    return Uri.UnescapeDataString(parts[i].Substring(eq + 1));
+                    string user = AuthService.Username ?? result.Username ?? "?";
+                    AppLog.I("auth", "login_ok", "web login completed as u/" + user);
+                    MessageBox.Show(L10n.Format("str_login_success", user),
+                        L10n.T("str_sign_in"), MessageBoxButton.OK);
+                    try
+                    {
+                        Browser.Stop();
+                    }
+                    catch (Exception)
+                    {
+                        // Nothing to stop: leaving the page releases the engine.
+                    }
+                    _busy = false;
+                    if (NavigationService.CanGoBack)
+                    {
+                        NavigationService.GoBack();
+                    }
+                    return;
                 }
+                AppLog.W("auth", "login_failed", "token could not be stored");
+                FinishLogin(L10n.Format("str_login_failed", "token"));
+                return;
             }
-            return null;
+
+            // Map the page error code to a localized message.
+            string error = result.Error ?? "";
+            AppLog.W("auth", "login_failed", "web login error " + error);
+            if (error == "credentials")
+            {
+                FinishLogin(L10n.T("str_login_bad_credentials"));
+            }
+            else if (error == "missing")
+            {
+                FinishLogin(L10n.T("str_login_missing"));
+            }
+            else if (error == "captcha" || error == "captcha_load")
+            {
+                FinishLogin(L10n.Format("str_login_failed", "captcha"));
+            }
+            else
+            {
+                FinishLogin(L10n.Format("str_login_failed", error));
+            }
+        }
+
+        private void FinishLogin(string message)
+        {
+            StopPolling();
+            _busy = false;
+            LoginButton.IsEnabled = true;
+            WebLoginButton.IsEnabled = true;
+            ShowStatus(message);
         }
 
         private void ShowStatus(string text)

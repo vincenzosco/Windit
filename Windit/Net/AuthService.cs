@@ -212,144 +212,34 @@ namespace Windit.Net
             return true;
         }
 
-        /// <summary>Password login through the same reddit auth endpoint the
-        /// official Android app and the reddit login page use
-        /// (www.reddit.com/auth/v2/login/password). No OAuth app registration is
-        /// needed: the user only types username (or email) and password. A
-        /// successful reply upgrades the guest web session into the user's one.
-        /// Returns null on success, a localized error message otherwise.</summary>
-        public static async Task<string> LoginWithPasswordAsync(string username, string password)
+        /// <summary>Adopts the result of a completed web login (see
+        /// WebLoginEngine): stores the API access token and the account name
+        /// exactly like an OAuth token response would. Returns false when the
+        /// token cannot be stored.</summary>
+        public static bool AdoptWebLogin(string accessToken, int expiresSeconds, string username)
         {
-            if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
+            if (string.IsNullOrEmpty(accessToken))
             {
-                return Windit.Util.L10n.T("str_login_missing");
+                return false;
             }
-            AppLog.I("auth", "login_password", "password login for " + username);
-
-            // The auth service refuses a password attempt without a valid
-            // reCAPTCHA token, exactly as it does for the official clients.
-            string captcha = await Recaptcha.GetTokenAsync("login");
-            if (string.IsNullOrEmpty(captcha))
+            if (expiresSeconds <= 0)
             {
-                return Windit.Util.L10n.Format("str_login_failed", "captcha");
+                expiresSeconds = 3600;
             }
-
-            string json =
-                "{\"identifier\":" + JsonString(username) +
-                ",\"password\":" + JsonString(password) +
-                ",\"app_name\":\"android\"" +
-                ",\"recaptcha_token\":" + JsonString(captcha) +
-                ",\"recaptcha_action\":\"login\"}";
-            WebSession.AuthResult result = await WebSession.PostAuthAsync(
-                "https://www.reddit.com/auth/v2/login/password", json);
-
-            if (!result.Success)
+            // StoreToken expects the OAuth response shape: reuse it.
+            string body =
+                "{\"access_token\":" + JsonString(accessToken) +
+                ",\"expires_in\":" + expiresSeconds.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture) + "}";
+            if (!StoreToken(body))
             {
-                string body = result.Body ?? "";
-                AppLog.W("auth", "login_password_failed",
-                    "status " + result.Status + " " +
-                    body.Substring(0, Math.Min(160, body.Length)));
-                if (body.IndexOf("two_factor", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    (body.IndexOf("otp", StringComparison.OrdinalIgnoreCase) >= 0 &&
-                     body.IndexOf("DOES_NOT_EXIST", StringComparison.OrdinalIgnoreCase) < 0))
-                {
-                    return Windit.Util.L10n.T("str_login_2fa");
-                }
-                if (body.IndexOf("captcha", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return Windit.Util.L10n.Format("str_login_failed", "captcha");
-                }
-                // wrong username, wrong password and friends all land here
-                return Windit.Util.L10n.T("str_login_bad_credentials");
-            }
-
-            // The login reply carries Set-Cookie for the account session, so
-            // the web feeds, comment pages and vote calls now run as the
-            // logged-in user. Read the account name back through that session.
-            string name = await LoadWebUsernameAsync();
-            if (string.IsNullOrEmpty(name))
-            {
-                name = username;
+                return false;
             }
             var settings = IsolatedStorageSettings.ApplicationSettings;
-            settings[KeyUsername] = name;
+            settings[KeyUsername] = username ?? "";
             settings.Save();
-            AppLog.I("auth", "login_ok", "logged in as u/" + name);
-
-            // Best effort: swap the session for an API access token so the
-            // JSON API calls keep using Bearer auth like before.
-            await ExchangeSessionTokenAsync();
-            return null;
-        }
-
-        /// <summary>Reads the account name from the authenticated web session
-        /// (the classic /api/me.json answers for any logged-in cookie session).
-        /// Returns null when the session cannot identify the user.</summary>
-        private static async Task<string> LoadWebUsernameAsync()
-        {
-            try
-            {
-                string body = await WebSession.GetAsync(
-                    "https://www.reddit.com/api/me.json", "application/json");
-                object parsed = MiniJson.Parse(body ?? "{}");
-                var root = parsed as Dictionary<string, object>;
-                object dataObj;
-                object name;
-                if (root != null && root.TryGetValue("data", out dataObj))
-                {
-                    var data = dataObj as Dictionary<string, object>;
-                    if (data != null && data.TryGetValue("name", out name))
-                    {
-                        return name as string;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                AppLog.LogException("auth", "login_username_failed", ex);
-            }
-            return null;
-        }
-
-        /// <summary>Best effort: exchanges the authenticated web session for an
-        /// API access token (the same call the official app runs right after
-        /// login). The web calls work without it, so failures are only logged.</summary>
-        private static async Task ExchangeSessionTokenAsync()
-        {
-            try
-            {
-                var sb = new System.Text.StringBuilder("{\"scopes\":[");
-                bool first = true;
-                foreach (string part in Scopes.Split(' '))
-                {
-                    if (part.Length == 0)
-                    {
-                        continue;
-                    }
-                    if (!first)
-                    {
-                        sb.Append(',');
-                    }
-                    first = false;
-                    sb.Append(JsonString(part));
-                }
-                sb.Append("]}");
-                WebSession.AuthResult result = await WebSession.PostAuthAsync(
-                    "https://www.reddit.com/auth/v2/oauth/access-token/session", sb.ToString());
-                if (result.Success && StoreToken(result.Body))
-                {
-                    AppLog.I("auth", "login_token_ok", "session exchanged for an api access token");
-                }
-                else
-                {
-                    AppLog.D("auth", "login_token_skip",
-                        "session token exchange unavailable (status " + result.Status + ")");
-                }
-            }
-            catch (Exception ex)
-            {
-                AppLog.LogException("auth", "login_token_error", ex);
-            }
+            AppLog.I("auth", "login_ok", "logged in as u/" + (username ?? "?"));
+            return true;
         }
 
         /// <summary>Escapes a string for embedding in a JSON request body.</summary>
