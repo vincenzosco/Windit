@@ -172,6 +172,7 @@ namespace Windit.Net
 
         public static async Task<ListingPage<Subwindit>> GetSubscribedAsync()
         {
+            await AuthService.EnsureTokenAsync(); // guest token: reddit blocks anonymous calls
             string url = Base + "/subwindits/mine/subscriber.json?limit=100&raw_json=1";
             HttpResult result = await HttpService.GetAsync(url, AuthService.AuthHeaders());
             return result.IsSuccess ? ParseSubwindits(result.Body) : new ListingPage<Subwindit>();
@@ -179,6 +180,7 @@ namespace Windit.Net
 
         public static async Task<ListingPage<Subwindit>> GetPopularSubwinditsAsync()
         {
+            await AuthService.EnsureTokenAsync(); // guest token: reddit blocks anonymous calls
             string url = Base + "/subwindits/popular.json?limit=" + PageSize + "&raw_json=1";
             HttpResult result = await HttpService.GetAsync(url, AuthService.AuthHeaders());
             return result.IsSuccess ? ParseSubwindits(result.Body) : new ListingPage<Subwindit>();
@@ -186,6 +188,7 @@ namespace Windit.Net
 
         public static async Task<Subwindit> GetSubwinditAsync(string name)
         {
+            await AuthService.EnsureTokenAsync(); // guest token: reddit blocks anonymous calls
             string url = Base + "/r/" + Uri.EscapeDataString(name) + "/about.json?raw_json=1";
             HttpResult result = await HttpService.GetAsync(url, AuthService.AuthHeaders());
             if (!result.IsSuccess)
@@ -207,6 +210,7 @@ namespace Windit.Net
 
         public static async Task<UserProfile> GetUserAsync(string name)
         {
+            await AuthService.EnsureTokenAsync(); // guest token: reddit blocks anonymous calls
             string url = Base + "/user/" + Uri.EscapeDataString(name) + "/about.json?raw_json=1";
             HttpResult result = await HttpService.GetAsync(url, AuthService.AuthHeaders());
             if (!result.IsSuccess)
@@ -226,6 +230,7 @@ namespace Windit.Net
 
         public static async Task<ListingPage<Post>> GetUserPostsAsync(string name, string after)
         {
+            await AuthService.EnsureTokenAsync(); // guest token: reddit blocks anonymous calls
             string url = Base + "/user/" + Uri.EscapeDataString(name) + "/submitted.json?limit=" + PageSize + "&raw_json=1";
             if (!string.IsNullOrEmpty(after))
             {
@@ -237,6 +242,7 @@ namespace Windit.Net
 
         public static async Task<ListingPage<Post>> GetUserSavedAsync(string name, string after)
         {
+            await AuthService.EnsureTokenAsync(); // guest token: reddit blocks anonymous calls
             string url = Base + "/user/" + Uri.EscapeDataString(name) + "/saved.json?limit=" + PageSize + "&raw_json=1";
             if (!string.IsNullOrEmpty(after))
             {
