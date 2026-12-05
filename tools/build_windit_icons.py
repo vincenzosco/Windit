@@ -117,9 +117,6 @@ lines.append("</ResourceDictionary>")
 if missing:
     raise SystemExit("missing icon files: " + ", ".join(sorted(set(missing))))
 
-open(OUT, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
-print("WinditIcons.xaml:", len(MAP), "icons written")
-
 # ---- ApplicationBar PNGs: white icons from the pack ("dark" folder) ---------
 APPBAR = {
     "appbar_add.png": "add",
@@ -136,8 +133,23 @@ APPBAR = {
     "appbar_sort.png": "sort",
 }
 dst_dir = os.path.join(ROOT, "Assets", "AppBar")
+# Pre-flight: read every PNG source before writing ANY output, so one missing
+# source aborts cleanly instead of leaving a regenerated dictionary plus a
+# half-updated AppBar PNG set behind.
+pngs = {}
+png_missing = []
 for dst, icon in APPBAR.items():
     src = os.path.join(WI, "dark", "appbar." + icon + ".png")
-    data = open(src, "rb").read()
+    try:
+        pngs[dst] = open(src, "rb").read()
+    except FileNotFoundError:
+        png_missing.append(src)
+if png_missing:
+    raise SystemExit("missing appbar PNG files: " + ", ".join(sorted(png_missing)))
+
+open(OUT, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
+print("WinditIcons.xaml:", len(MAP), "icons written")
+
+for dst, data in pngs.items():
     open(os.path.join(dst_dir, dst), "wb").write(data)
 print("appbar PNGs:", len(APPBAR), "copied (76x76 white)")
