@@ -37,6 +37,7 @@ Study project: not affiliated with Windit Inc.</sys:String>
     <sys:String x:Key="str_system_browser">system browser</sys:String>
     <sys:String x:Key="str_search_btn">search</sys:String>
     <sys:String x:Key="str_client_id_hint">client id of the "installed app" registered at reddit.com/prefs/apps</sys:String>
+    <sys:String x:Key="str_post_web_note">Comments are not available while browsing anonymously: sign in to read and write comments.</sys:String>
     <sys:String x:Key="str_link_url">link (URL)</sys:String>
     <sys:String x:Key="str_community">community</sys:String>
     <sys:String x:Key="str_community_hint">community (e.g. askwindit)</sys:String>
