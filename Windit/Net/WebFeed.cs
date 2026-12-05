@@ -125,6 +125,15 @@ namespace Windit.Net
                 string html = await WebSession.GetAsync(url, HtmlAccept);
                 if (string.IsNullOrEmpty(html))
                 {
+                    // Full page navigations are challenged more aggressively than
+                    // the partial endpoint the shreddit client uses for its own
+                    // in-app navigation; the fragment it returns still carries
+                    // the post and comment tree components.
+                    AppLog.D("net", "web_post_partial_retry", "full page blocked, trying partial endpoint");
+                    html = await WebSession.GetAsync(url, PartialAccept);
+                }
+                if (string.IsNullOrEmpty(html))
+                {
                     return null;
                 }
                 var detail = new WebPostDetail();

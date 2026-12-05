@@ -147,6 +147,7 @@ namespace Windit.Net
             // retry once with a freshly established one instead of handing
             // the block page to callers as if it were the requested content.
             AppLog.W("net", "web_session_stale", "challenge/block page for " + url + ", re-establishing session");
+            AppLog.D("net", "web_session_stale_page", PageSignature(body));
             InvalidateSession();
             if (!await EnsureAsync())
             {
@@ -157,7 +158,7 @@ namespace Windit.Net
             {
                 // still blocked behind a fresh session: surface an error so
                 // callers do not report the block page as an empty result
-                AppLog.W("net", "web_session_blocked", "still blocked after re-challenge for " + url);
+                AppLog.W("net", "web_session_blocked", "still blocked after re-challenge for " + url + " (" + PageSignature(body) + ")");
                 return null;
             }
             return body;
@@ -177,7 +178,28 @@ namespace Windit.Net
             return body.IndexOf("js_challenge", StringComparison.Ordinal) >= 0 ||
                    body.IndexOf("jsc_token", StringComparison.Ordinal) >= 0 ||
                    body.IndexOf("whoa there, pardner", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                   body.IndexOf("blocked by network security", StringComparison.OrdinalIgnoreCase) >= 0;
+                   body.IndexOf("blocked by network security", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   // the WAF soft-blocks unknown clients with a "Welcome to
+                   // Reddit" landing page instead of the requested content
+                   body.IndexOf("<title>Welcome to Reddit</title>", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>Short human-readable description of a served page (title
+        /// and size) so blocked responses are diagnosable from the logs.
+        /// The body itself is never logged: it may contain session material.</summary>
+        private static string PageSignature(string body)
+        {
+            if (string.IsNullOrEmpty(body))
+            {
+                return "empty page";
+            }
+            string title = "(untitled)";
+            Match m = Regex.Match(body, "<title>([^<]*)");
+            if (m.Success)
+            {
+                title = m.Groups[1].Value.Trim();
+            }
+            return "page '" + title + "' (" + body.Length + " chars)";
         }
 
         /// <summary>Drops the current session (cookies + ready flag) so the
@@ -199,6 +221,17 @@ namespace Windit.Net
             return RequestAsync(url, null, null);
         }
 
+        /// <summary>Sets one request header, ignoring the restricted headers
+        /// Silverlight refuses instead of failing the whole request.</summary>
+        private static void TryHeader(HttpWebRequest req, string name, string value)
+        {
+            try
+            {
+                req.Headers[name] = value;
+            }
+            catch (Exception) { }
+        }
+
         private static Task<string> RequestAsync(string url, string accept, string body)
         {
             var tcs = new TaskCompletionSource<string>();
@@ -218,6 +251,17 @@ namespace Windit.Net
                 {
                     req.Accept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
                 }
+                // browser-like navigation headers: the WAF fingerprints
+                // requests that look like a real Chrome navigation and
+                // challenges bare ones. Some headers are restricted on
+                // Silverlight, hence the per-header try/catch.
+                TryHeader(req, "Accept-Language",
+                    System.Globalization.CultureInfo.CurrentUICulture.Name + ",en;q=0.8");
+                TryHeader(req, "Upgrade-Insecure-Requests", "1");
+                TryHeader(req, "Sec-Fetch-Dest", "document");
+                TryHeader(req, "Sec-Fetch-Mode", "navigate");
+                TryHeader(req, "Sec-Fetch-Site", "none");
+                TryHeader(req, "Sec-Fetch-User", "?1");
                 if (body != null)
                 {
                     req.ContentType = "application/x-www-form-urlencoded";
