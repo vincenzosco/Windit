@@ -343,6 +343,9 @@ def path_to_portable(data):
     cx = cy = 0.0
     sx = sy = 0.0
     prev_ctrl = None
+    # last command letter: S reflects the control point only after C/S,
+    # T only after Q/T (SVG smooth-curve rule)
+    prev_cmd = None
     for cmd, args in tokenize_path(data):
         rel = cmd.islower()
         c = cmd.upper()
@@ -350,6 +353,8 @@ def path_to_portable(data):
         if c == "Z":
             out.append("Z")
             cx, cy = sx, sy
+            prev_ctrl = None
+            prev_cmd = "Z"
             continue
         step = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "T": 2, "A": 7}[c]
         first = True
@@ -391,7 +396,7 @@ def path_to_portable(data):
                 x2, y2, x, y = p
                 if rel:
                     x2, y2, x, y = cx + x2, cy + y2, cx + x, cy + y
-                x1, y1 = (2 * cx - prev_ctrl[0], 2 * cy - prev_ctrl[1]) if prev_ctrl else (cx, cy)
+                x1, y1 = (2 * cx - prev_ctrl[0], 2 * cy - prev_ctrl[1]) if prev_ctrl and prev_cmd in ("C", "S") else (cx, cy)
                 out.append("C %g %g %g %g %g %g" % (x1, y1, x2, y2, x, y))
                 prev_ctrl = (x2, y2)
                 cx, cy = x, y
@@ -409,7 +414,7 @@ def path_to_portable(data):
                 x, y = p
                 if rel:
                     x, y = cx + x, cy + y
-                qx, qy = (2 * cx - prev_ctrl[0], 2 * cy - prev_ctrl[1]) if prev_ctrl else (cx, cy)
+                qx, qy = (2 * cx - prev_ctrl[0], 2 * cy - prev_ctrl[1]) if prev_ctrl and prev_cmd in ("Q", "T") else (cx, cy)
                 c1 = (cx + 2.0 / 3.0 * (qx - cx), cy + 2.0 / 3.0 * (qy - cy))
                 c2 = (x + 2.0 / 3.0 * (qx - x), y + 2.0 / 3.0 * (qy - y))
                 out.append("C %g %g %g %g %g %g" % (c1[0], c1[1], c2[0], c2[1], x, y))
@@ -423,6 +428,7 @@ def path_to_portable(data):
                     out.append("C %g %g %g %g %g %g" % (c1[0], c1[1], c2[0], c2[1], end[0], end[1]))
                 cx, cy = x, y
             prev_ctrl = None if c in ("M", "L", "H", "V", "A") else prev_ctrl
+            prev_cmd = c
             first = False
     return " ".join(out)
 
