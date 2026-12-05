@@ -15,21 +15,35 @@ Usage:
 import argparse
 import io
 import json
+import math
 import os
 import random
 import re
 import sys
+import xml.etree.ElementTree as ET
 
 from PIL import Image, ImageChops
 from svglib.svglib import svg2rlg
 from reportlab.graphics import renderPM
 
+from extract_assets import mat_mul
+
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+
 
 def render(paths, size=240, viewport=20.0):
-    """paths: list of (path_data, fill_rule) rendered as separate elements,
-    exactly like Android draws multiple <path> nodes in one vector."""
-    body = "".join('<path d="%s" fill="black" fill-rule="%s"/>' % (d, r)
-                  for d, r in paths)
+    """paths: list of (path_data, fill_rule[, matrix]) rendered as separate
+    elements, exactly like Android draws multiple <path> nodes in one vector.
+    An optional matrix wraps the element in a transformed <g>, mirroring the
+    VectorDrawable <group> transform Android applies when drawing."""
+    body = ""
+    for item in paths:
+        d, r = item[0], item[1]
+        el = '<path d="%s" fill="black" fill-rule="%s"/>' % (d, r)
+        if len(item) > 2 and item[2] != (1.0, 0.0, 0.0, 1.0, 0.0, 0.0):
+            el = ('<g transform="matrix(%g %g %g %g %g %g)">%s</g>'
+                  % (item[2][0], item[2][1], item[2][2], item[2][3], item[2][4], item[2][5], el))
+        body += el
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %g %g">%s</svg>'
            % (size, size, viewport, viewport, body))
     drawing = svg2rlg(io.StringIO(svg))
@@ -43,6 +57,45 @@ def diff_ratio(a, b):
     total = a.width * a.height
     changed = sum(hist[16:])  # ignore tiny anti-aliasing deltas (<=15)
     return changed / float(total)
+
+
+def collect_originals(root):
+    """Per-path (pathData, fillType, transform) from the source XML, mirroring
+    extract_assets.parse_vector: group transforms are composed down the tree and
+    the fill rule falls back from the path attribute to the vector root, then to
+    nonZero."""
+    out = []
+
+    def walk(node, m):
+        for child in node:
+            tag = child.tag
+            if tag.endswith("group"):
+                tx = float(child.get(ANDROID + "translateX", "0"))
+                ty = float(child.get(ANDROID + "translateY", "0"))
+                sx = float(child.get(ANDROID + "scaleX", "1"))
+                sy = float(child.get(ANDROID + "scaleY", "1"))
+                rot = float(child.get(ANDROID + "rotation", "0"))
+                pivot_x = float(child.get(ANDROID + "pivotX", "0"))
+                pivot_y = float(child.get(ANDROID + "pivotY", "0"))
+                gm = (sx, 0.0, 0.0, sy, pivot_x - pivot_x * sx, pivot_y - pivot_y * sy)
+                if rot:
+                    rad = math.radians(rot)
+                    cos_r, sin_r = math.cos(rad), math.sin(rad)
+                    rotm = (cos_r, sin_r, -sin_r, cos_r,
+                            pivot_x - (cos_r * pivot_x - sin_r * pivot_y),
+                            pivot_y - (sin_r * pivot_x + cos_r * pivot_y))
+                    gm = mat_mul(gm, rotm)
+                gm = mat_mul(gm, (1.0, 0.0, 0.0, 1.0, tx, ty))
+                walk(child, mat_mul(m, gm))
+            elif tag.endswith("path"):
+                data = child.get(ANDROID + "pathData")
+                if not data:
+                    continue
+                rule = (child.get(ANDROID + "fillType") or root.get(ANDROID + "fillType") or "nonZero")
+                out.append((data, rule, m))
+
+    walk(root, (1.0, 0.0, 0.0, 1.0, 0.0, 0.0))
+    return out
 
 
 def main():
@@ -78,14 +131,14 @@ def main():
     worst = (0.0, None)
     for key in sample:
         src = os.path.join(drawable, key + ".xml")
-        text = open(src, encoding="utf-8", errors="ignore").read()
-        original_paths = re.findall(r'pathData="([^"]+)"', text)
-        fill_types = re.findall(r'android:fillType="([^"]+)"', text)
-        default_rule = fill_types[0] if fill_types else "nonZero"
-        orig = [(d, default_rule) for d in original_paths]
-        conv = [(p["data"], p.get("fillType", "nonZero")) for p in icons[key]["paths"]]
-        vp = icons[key]["viewport"][0] or 24.0
         try:
+            root = ET.parse(src).getroot()
+            # originals keep their raw path data but are rendered with the same
+            # composed group transforms and per-path fill rule that
+            # extract_assets.py baked into the converted geometry
+            orig = collect_originals(root)
+            conv = [(p["data"], p.get("fillType", "nonZero")) for p in icons[key]["paths"]]
+            vp = icons[key]["viewport"][0] or 24.0
             img_a = render(orig, viewport=vp)
             img_b = render(conv, viewport=vp)
         except Exception as exc:
