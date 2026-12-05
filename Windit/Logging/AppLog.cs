@@ -58,6 +58,9 @@ namespace Windit.Logging
 
         private static readonly object Gate = new object();
         private static bool _isOpen;
+        // set by Close(): after an explicit close, WriteInternal must not
+        // silently reopen the session in a phantom new log file (cleared by Open())
+        private static bool _explicitlyClosed;
         private static string _currentFile;
         private static int _part = 1;
         private static int _sequence;
@@ -84,6 +87,8 @@ namespace Windit.Logging
                 {
                     return;
                 }
+                // an explicit Open() re-enables logging after a Close()
+                _explicitlyClosed = false;
                 try
                 {
                     if (SessionId == null)
@@ -108,7 +113,9 @@ namespace Windit.Logging
                     }
                     _isOpen = true;
                     _openAttempts = 0;
-                    _sequence = 0;
+                    // _sequence is NOT reset here: it keeps counting across
+                    // reopens of the same SessionId so the (sid, seq) pair stays
+                    // unique over all of the session's log files
                     WriteInternal(LogLevel.Info, "app", "session_start",
                         "logging session opened", null);
                 }
@@ -137,6 +144,7 @@ namespace Windit.Logging
                 catch (Exception)
                 {
                 }
+                _explicitlyClosed = true;
                 _isOpen = false;
             }
         }
@@ -233,9 +241,11 @@ namespace Windit.Logging
             {
                 return;
             }
-            if (!_isOpen)
+            if (!_isOpen && !_explicitlyClosed)
             {
-                // the store may become available later: retry a few times
+                // the store may become available later: retry a few times;
+                // never auto-reopen after an explicit Close() - the session_end
+                // entry must stay the last word of the session's log
                 if (_openAttempts < 20)
                 {
                     Open();
@@ -523,20 +533,33 @@ namespace Windit.Logging
         /// without ISETool. Returns the saved file name.</summary>
         public static string Export(string fileName)
         {
-            using (IsolatedStorageFile store = IsolatedStorageFile.GetUserStoreForApplication())
+            try
             {
-                string path = fileName;
-                if (!store.FileExists(path))
+                using (IsolatedStorageFile store = IsolatedStorageFile.GetUserStoreForApplication())
                 {
-                    return null;
+                    string path = fileName;
+                    if (!store.FileExists(path))
+                    {
+                        return null;
+                    }
+                    using (IsolatedStorageFileStream s = store.OpenFile(path, FileMode.Open, FileAccess.Read))
+                    {
+                        // MediaLibrary wraps native media resources: dispose it so
+                        // repeated exports do not leak handles, and swallow failures
+                        // like the sibling mutators ("logging never throws"),
+                        // reporting an error to the caller as null
+                        using (var library = new Microsoft.Xna.Framework.Media.MediaLibrary())
+                        {
+                            string savedName = "winditwp81_" + fileName;
+                            library.SavePicture(savedName, s);
+                            return savedName;
+                        }
+                    }
                 }
-                using (IsolatedStorageFileStream s = store.OpenFile(path, FileMode.Open, FileAccess.Read))
-                {
-                    var library = new Microsoft.Xna.Framework.Media.MediaLibrary();
-                    string savedName = "winditwp81_" + fileName;
-                    library.SavePicture(savedName, s);
-                    return savedName;
-                }
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 
