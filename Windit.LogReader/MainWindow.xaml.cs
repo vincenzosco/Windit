@@ -23,6 +23,7 @@ namespace Windit.LogReader
         private List<LogRecord> _all = new List<LogRecord>();
         private List<LogRecord> _filtered = new List<LogRecord>();
         private string _folder;
+        private string _loadWarning;
         private bool _loading;
 
         public MainWindow()
@@ -63,13 +64,21 @@ namespace Windit.LogReader
             PathBox.Text = folder;
             StatusText.Text = "Caricamento in corso…";
 
-            List<string> files = LogParser.FindLogFiles(folder);
+            var warnings = new List<string>();
+            List<string> files = LogParser.FindLogFiles(folder, warnings);
             _all = new List<LogRecord>();
             foreach (string file in files)
             {
-                _all.AddRange(LogParser.ParseFile(file));
+                _all.AddRange(LogParser.ParseFile(file, folder, warnings));
             }
-            _all = _all.OrderBy(r => r.TimestampUtc).ToList();
+            // Records without a usable timestamp are grouped after the timed ones
+            // instead of being ordered by a fabricated clock value.
+            _all = _all.OrderBy(r => r.TimestampKnown ? 0 : 1).ThenBy(r => r.TimestampUtc).ToList();
+            // Surface skipped entries so an empty result is distinguishable from
+            // a failed scan.
+            _loadWarning = warnings.Count == 0
+                ? null
+                : "ATTENZIONE: saltati elementi non leggibili: " + string.Join(", ", warnings.ToArray());
 
             _loading = true;
             FileList.Items.Clear();
@@ -128,7 +137,8 @@ namespace Windit.LogReader
 
             RecordsGrid.ItemsSource = _filtered;
             StatusText.Text = _filtered.Count + " voci visualizzate su " + _all.Count +
-                              " (" + _all.Select(r => r.FileName).Distinct().Count() + " file) — cartella: " + (_folder ?? "-");
+                              " (" + _all.Select(r => r.FileName).Distinct().Count() + " file) — cartella: " + (_folder ?? "-") +
+                              (string.IsNullOrEmpty(_loadWarning) ? "" : " — " + _loadWarning);
         }
 
         private void Record_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -161,7 +171,9 @@ namespace Windit.LogReader
                 {
                     sb.AppendLine(string.Join(";", new string[]
                     {
-                        Csv(record.TimestampUtc.ToString("o")),
+                        // Unknown timestamps are exported as an empty cell
+                        // instead of a fabricated time.
+                        Csv(record.TimestampKnown ? record.TimestampUtc.ToString("o") : ""),
                         Csv(record.Level),
                         Csv(record.Category),
                         Csv(record.Event),
@@ -188,7 +200,15 @@ namespace Windit.LogReader
             {
                 return "";
             }
-            string s = value.Replace("\"", "\"\"");
+            string s = value;
+            // Neutralize spreadsheet formula injection: values starting with
+            // '=', '+', '-', '@' or a tab would be evaluated as a formula when
+            // the CSV is opened in Excel/LibreOffice, so prefix a single quote.
+            if (s.Length > 0 && (s[0] == '=' || s[0] == '+' || s[0] == '-' || s[0] == '@' || s[0] == '\t'))
+            {
+                s = "'" + s;
+            }
+            s = s.Replace("\"", "\"\"");
             if (s.Contains(";") || s.Contains("\"") || s.Contains("\n") || s.Contains("\r"))
             {
                 return "\"" + s + "\"";
