@@ -380,7 +380,10 @@ namespace Windit.Models
             comment.Id = J.Str(data, "id", "");
             comment.FullName = J.Str(data, "name", "t1_" + comment.Id);
             comment.Author = J.Str(data, "author", "");
-            comment.Body = Windit.Util.MarkdownLite.ToPlainText(Windit.Util.TextUtil.HtmlDecode(J.Str(data, "body", "")));
+            // pass the raw body (no pre-decode): ToPlainText decodes entities
+            // after stripping tags, so escaped markup typed as literal text
+            // (e.g. "&lt;b&gt;") is not deleted as if it were a real tag
+            comment.Body = Windit.Util.MarkdownLite.ToPlainText(J.Str(data, "body", ""));
             comment.Score = J.Num(data, "score", 0);
             comment.ScoreHidden = J.Bool(data, "score_hidden", false);
             comment.ScoreText = Format.Score(comment.Score);

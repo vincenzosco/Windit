@@ -30,7 +30,10 @@ namespace Windit.Util
             // HTML first: windit selftext can contain inline HTML
             s = s.Replace("<br/>", "\n").Replace("<br />", "\n").Replace("<br>", "\n");
             s = s.Replace("</p>", "\n\n").Replace("<p>", "");
-            s = s.Replace("&lt;", "<").Replace("&gt;", ">");
+            // note: &lt;/&gt; must NOT be decoded here — entities are decoded by
+            // TextUtil.HtmlDecode only AFTER the tag stripping below, so escaped
+            // markup typed as literal text (e.g. "&lt;b&gt;") is shown instead of
+            // being unescaped into a tag and then deleted by the stripper
             s = Regex.Replace(s, @"<a\s[^>]*href\s*=\s*[""']?([^""'\s>]+)[""']?[^>]*>(.*?)</a>", "$2 ($1)", RegexOptions.IgnoreCase);
             s = Regex.Replace(s, @"<blockquote[^>]*>", "> ", RegexOptions.IgnoreCase);
             s = Regex.Replace(s, @"</blockquote>", "\n", RegexOptions.IgnoreCase);
