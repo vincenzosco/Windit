@@ -327,6 +327,83 @@ namespace Windit.Net
             return tcs.Task;
         }
 
+        /// <summary>GET or form-POST in the browser context: same user agent
+        /// and cookie jar as the session calls, but without the reddit session
+        /// machinery. The reCAPTCHA widget must run in exactly the same client
+        /// context as the login request its token feeds, because tokens are
+        /// bound to that context and reddit rejects mismatched ones. Never
+        /// throws; returns null on failure.</summary>
+        public static Task<string> RawAsync(string url, string formBodyOrNull)
+        {
+            var tcs = new TaskCompletionSource<string>();
+            try
+            {
+                var req = (HttpWebRequest)WebRequest.Create(new Uri(url, UriKind.Absolute));
+                req.Method = formBodyOrNull == null ? "GET" : "POST";
+                req.UserAgent = BrowserUA;
+                req.CookieContainer = Jar;
+                req.AllowAutoRedirect = true;
+                byte[] payload = formBodyOrNull == null
+                    ? null
+                    : Encoding.UTF8.GetBytes(formBodyOrNull);
+                if (payload != null)
+                {
+                    req.ContentType = "application/x-www-form-urlencoded";
+                }
+                TryHeader(req, "Accept-Language",
+                    System.Globalization.CultureInfo.CurrentUICulture.Name + ",en;q=0.8");
+                Action<HttpWebRequest> send = null;
+                send = r =>
+                {
+                    r.BeginGetResponse(ar =>
+                    {
+                        try
+                        {
+                            var pending = (HttpWebRequest)ar.AsyncState;
+                            using (var resp = (HttpWebResponse)pending.EndGetResponse(ar))
+                            using (var reader = new StreamReader(resp.GetResponseStream()))
+                            {
+                                tcs.SetResult(reader.ReadToEnd());
+                            }
+                        }
+                        catch (Exception)
+                        {
+                            tcs.SetResult(null);
+                        }
+                        SaveCookies();
+                    }, r);
+                };
+                if (payload == null)
+                {
+                    send(req);
+                }
+                else
+                {
+                    req.BeginGetRequestStream(ar =>
+                    {
+                        try
+                        {
+                            var open = (HttpWebRequest)ar.AsyncState;
+                            using (Stream stream = open.EndGetRequestStream(ar))
+                            {
+                                stream.Write(payload, 0, payload.Length);
+                            }
+                            send(open);
+                        }
+                        catch (Exception)
+                        {
+                            tcs.SetResult(null);
+                        }
+                    }, req);
+                }
+            }
+            catch (Exception)
+            {
+                tcs.SetResult(null);
+            }
+            return tcs.Task;
+        }
+
         private static Task<string> RequestAsync(string url, string accept, string body)
         {
             var tcs = new TaskCompletionSource<string>();

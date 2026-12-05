@@ -30,16 +30,20 @@ namespace Windit.Net
         private static string _version;
 
         /// <summary>Returns a fresh token for the given action ("login"), or
-        /// null when the captcha service refuses to issue one. Never throws.</summary>
+        /// null when the captcha service refuses to issue one. Never throws.
+        /// All three calls run through the web session so the token is issued
+        /// in the very same client context (user agent + cookies) as the login
+        /// request it feeds: reCAPTCHA tokens are bound to their context and
+        /// reddit rejects mismatched ones.</summary>
         public static async Task<string> GetTokenAsync(string action)
         {
             try
             {
                 if (string.IsNullOrEmpty(_version))
                 {
-                    HttpResult script = await HttpService.GetAsync(
+                    string script = await WebSession.RawAsync(
                         "https://www.google.com/recaptcha/enterprise.js?render=" + SiteKey, null);
-                    Match v = Regex.Match(script.Body ?? "", "releases/([0-9A-Za-z_-]+)/");
+                    Match v = Regex.Match(script ?? "", "releases/([0-9A-Za-z_-]+)/");
                     if (!v.Success)
                     {
                         AppLog.W("auth", "recaptcha_version_missing", "widget build id not found");
@@ -59,8 +63,8 @@ namespace Windit.Net
                     "&co=" + Uri.EscapeDataString(co) +
                     "&hl=en&v=" + _version +
                     "&size=invisible&cb=" + DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture);
-                HttpResult anchor = await HttpService.GetAsync(anchorUrl, null);
-                Match challenge = Regex.Match(anchor.Body ?? "", "recaptcha-token\" value=\"([^\"]+)\"");
+                string anchorBody = await WebSession.RawAsync(anchorUrl, null);
+                Match challenge = Regex.Match(anchorBody ?? "", "recaptcha-token\" value=\"([^\"]+)\"");
                 if (!challenge.Success)
                 {
                     AppLog.W("auth", "recaptcha_anchor_failed", "no challenge token in anchor page");
@@ -75,9 +79,9 @@ namespace Windit.Net
                     "&co=" + Uri.EscapeDataString(co) +
                     "&hl=en&size=invisible&sa=" + Uri.EscapeDataString(
                         string.IsNullOrEmpty(action) ? "login" : action);
-                HttpResult reload = await HttpService.PostFormAsync(
-                    "https://www.google.com/recaptcha/enterprise/reload?k=" + SiteKey, form, null);
-                Match token = Regex.Match(reload.Body ?? "", "\"rresp\",\"([^\"]+)\"");
+                string reloadBody = await WebSession.RawAsync(
+                    "https://www.google.com/recaptcha/enterprise/reload?k=" + SiteKey, form);
+                Match token = Regex.Match(reloadBody ?? "", "\"rresp\",\"([^\"]+)\"");
                 if (!token.Success)
                 {
                     AppLog.W("auth", "recaptcha_reload_failed", "no token in reload response");
