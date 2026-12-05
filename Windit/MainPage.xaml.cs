@@ -364,17 +364,29 @@ namespace Windit
 
         private void RenderPosts(StackPanel host, List<Post> posts, bool append, RoutedEventHandler loadMore)
         {
+            // where the new post cards go: at the end, or at the position of the
+            // previous "load more" button so the search panel rows stay below
+            int insertAt = host.Children.Count;
             if (!append)
             {
                 host.Children.Clear();
+                insertAt = 0;
             }
             else
             {
-                // drop the previous "load more" button before appending
-                int last = host.Children.Count - 1;
-                if (last >= 0 && host.Children[last] is Button)
+                // drop the previous "load more" button before appending; it is
+                // located by its "load-more" Tag because in the search panel the
+                // community/user row Buttons also match "is Button" and can
+                // follow it, so the last child is not always the right element
+                for (int i = 0; i < host.Children.Count; i++)
                 {
-                    host.Children.RemoveAt(last);
+                    Button prev = host.Children[i] as Button;
+                    if (prev != null && "load-more".Equals(prev.Tag))
+                    {
+                        insertAt = i;
+                        host.Children.RemoveAt(i);
+                        break;
+                    }
                 }
             }
             foreach (Post post in posts)
@@ -387,13 +399,15 @@ namespace Windit
                 card.Bind(post);
                 card.ActionRequested += Card_Action;
                 card.Margin = new Thickness(0, 8, 0, 8);
-                host.Children.Add(card);
+                host.Children.Insert(insertAt, card);
+                insertAt++;
             }
             if (loadMore != null && posts.Count > 0)
             {
                 Button more = MakeButton("carica altri post", loadMore);
                 more.Margin = new Thickness(0, 8, 0, 8);
-                host.Children.Add(more);
+                more.Tag = "load-more";
+                host.Children.Insert(insertAt, more);
             }
         }
 
@@ -534,6 +548,11 @@ namespace Windit
             _afterHome = _afterPopular = null;
             HomeHost.Children.Clear();
             PopularHost.Children.Clear();
+            // both feed panels were cleared above: reset the started flags so
+            // LoadCurrentSection reloads whichever pivot the user opens next
+            // (LoadCurrentSectionForce below marks the pivot it reloads)
+            _homeStarted = false;
+            _popularStarted = false;
             LoadCurrentSectionForce();
             AppLog.LogAction("sort", AppLog.NewData("sort", sort.ToString()));
         }
@@ -542,8 +561,8 @@ namespace Windit
         {
             switch (MainPivot.SelectedIndex)
             {
-                case 0: LoadHome(false); break;
-                case 1: LoadPopular(false); break;
+                case 0: _homeStarted = true; LoadHome(false); break;
+                case 1: _popularStarted = true; LoadPopular(false); break;
             }
         }
 
