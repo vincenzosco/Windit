@@ -7,6 +7,10 @@ namespace Windit.LogReader
     public sealed class LogRecord
     {
         public DateTime TimestampUtc { get; set; }
+
+        /// <summary>False when the record had a missing or unparseable "ts"
+        /// value: the time is unknown and must not be rendered as a real one.</summary>
+        public bool TimestampKnown { get; set; }
         public string Level { get; set; }
         public string Category { get; set; }
         public string Event { get; set; }
@@ -25,7 +29,7 @@ namespace Windit.LogReader
 
         public string TimeText
         {
-            get { return TimestampLocal.ToString("yyyy-MM-dd HH:mm:ss.fff"); }
+            get { return TimestampKnown ? TimestampLocal.ToString("yyyy-MM-dd HH:mm:ss.fff") : "(ora sconosciuta)"; }
         }
 
         public int LevelRank
@@ -59,7 +63,9 @@ namespace Windit.LogReader
             get
             {
                 var lines = new List<string>();
-                lines.Add("time     : " + TimeText + " (" + TimestampUtc.ToString("o") + ")");
+                lines.Add(TimestampKnown
+                    ? "time     : " + TimeText + " (" + TimestampUtc.ToString("o") + ")"
+                    : "time     : (ora sconosciuta)");
                 lines.Add("level    : " + Level);
                 lines.Add("category : " + Category);
                 lines.Add("event    : " + Event);

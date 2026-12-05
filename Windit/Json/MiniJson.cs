@@ -267,7 +267,23 @@ namespace Windit.Json
                 sb.Append((bool)value ? "true" : "false");
                 return;
             }
-            if (value is double || value is float || value is int || value is long || value is short || value is byte || value is decimal)
+            if (value is double || value is float)
+            {
+                // round-trip format: the default general format (G15) silently
+                // truncates to 15 significant digits, corrupting values with 16+
+                // digits on a Parse -> Serialize -> Parse round-trip
+                double number = value is double ? (double)value : (double)(float)value;
+                // NaN/Infinity are not valid JSON (RFC 8259 has no such literals):
+                // emit null so standard JSON readers can parse the output
+                if (double.IsNaN(number) || double.IsInfinity(number))
+                {
+                    sb.Append("null");
+                    return;
+                }
+                sb.Append(number.ToString("R", CultureInfo.InvariantCulture));
+                return;
+            }
+            if (value is int || value is long || value is short || value is byte || value is decimal)
             {
                 sb.Append(Convert.ToString(value, CultureInfo.InvariantCulture));
                 return;

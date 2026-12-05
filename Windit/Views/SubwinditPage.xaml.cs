@@ -23,6 +23,9 @@ namespace Windit.Views
         private TopPeriod _period = TopPeriod.Week;
         private string _after;
         private int _revision;
+        // request token for LoadFeed: a newer load supersedes any older one
+        // still in flight, so stale continuations cannot clobber _after/FeedHost
+        private int _feedRequest;
 
         public SubwinditPage()
         {
@@ -73,6 +76,7 @@ namespace Windit.Views
 
         private async void LoadFeed(bool append)
         {
+            int token = ++_feedRequest;
             SetStatus(Windit.Util.L10n.Format("str_community_loading", _subwindit), true);
             ListingPage<Post> page = new ListingPage<Post>();
             string cursor = append ? _after : null;
@@ -97,6 +101,11 @@ namespace Windit.Views
                     page.Items.AddRange(web.Result.Posts);
                     page.After = web.Result.After;
                 }
+            }
+            if (token != _feedRequest)
+            {
+                // stale run: a newer load owns the feed now, drop this result
+                return;
             }
             _after = page.After;
             if (!append)
@@ -140,6 +149,13 @@ namespace Windit.Views
 
         private void LoadMore_Click(object sender, RoutedEventArgs e)
         {
+            // remove the button synchronously so a second tap cannot fire a
+            // duplicate load with the same _after cursor while a request runs
+            var button = sender as Button;
+            if (button != null)
+            {
+                FeedHost.Children.Remove(button);
+            }
             LoadFeed(true);
         }
 

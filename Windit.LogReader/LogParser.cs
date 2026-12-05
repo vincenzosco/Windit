@@ -13,10 +13,14 @@ namespace Windit.LogReader
     /// </summary>
     public static class LogParser
     {
-        public static List<LogRecord> ParseFile(string path)
+        /// <summary>Parses one log file. "rootFolder" is the scanned folder used
+        /// to build the file identity (path relative to it, so same-named files in
+        /// different subfolders stay distinct); unreadable files are reported
+        /// through "warnings" instead of looking like an empty log.</summary>
+        public static List<LogRecord> ParseFile(string path, string rootFolder, List<string> warnings)
         {
             var records = new List<LogRecord>();
-            string name = Path.GetFileName(path);
+            string name = MakeRelativeName(path, rootFolder);
             string[] lines;
             try
             {
@@ -24,6 +28,10 @@ namespace Windit.LogReader
             }
             catch (Exception)
             {
+                if (warnings != null)
+                {
+                    warnings.Add(path);
+                }
                 return records;
             }
             for (int i = 0; i < lines.Length; i++)
@@ -60,7 +68,11 @@ namespace Windit.LogReader
             }
 
             string ts = J.Str(parsed, "ts", null);
-            record.TimestampUtc = ParseTimestamp(ts);
+            // A missing or unparseable "ts" is kept as "time unknown" instead of
+            // being replaced with a fabricated wall-clock time.
+            DateTime? parsedTs = ParseTimestamp(ts);
+            record.TimestampUtc = parsedTs ?? DateTime.MinValue;
+            record.TimestampKnown = parsedTs.HasValue;
             record.Level = (J.Str(parsed, "lvl", "INFO")).ToUpperInvariant();
             record.Category = J.Str(parsed, "cat", "");
             record.Event = J.Str(parsed, "ev", "");
@@ -71,44 +83,91 @@ namespace Windit.LogReader
             return record;
         }
 
-        private static DateTime ParseTimestamp(string ts)
+        /// <summary>Parses the JSONL "ts" value; returns null when it is missing
+        /// or unparseable so the record can be marked as "time unknown".</summary>
+        private static DateTime? ParseTimestamp(string ts)
         {
             if (string.IsNullOrEmpty(ts))
             {
-                return DateTime.UtcNow;
+                return null;
             }
             DateTime parsed;
             if (DateTime.TryParse(ts, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out parsed))
             {
                 return parsed.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(parsed, DateTimeKind.Utc) : parsed;
             }
-            return DateTime.UtcNow;
+            return null;
         }
 
-        /// <summary>Every *.jsonl / *.log under a folder (recursively).</summary>
-        public static List<string> FindLogFiles(string folder)
+        /// <summary>Every *.jsonl / *.log under a folder (recursively). Unreadable
+        /// subfolders are skipped one by one and reported through "warnings" so a
+        /// single locked folder cannot hide the whole log set.</summary>
+        public static List<string> FindLogFiles(string folder, List<string> warnings)
         {
             var files = new List<string>();
             if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
             {
                 return files;
             }
+            CollectLogFiles(folder, files, warnings);
+            files.Sort(StringComparer.OrdinalIgnoreCase);
+            return files;
+        }
+
+        private static void CollectLogFiles(string dir, List<string> files, List<string> warnings)
+        {
             try
             {
-                foreach (string path in Directory.GetFiles(folder, "*.jsonl", SearchOption.AllDirectories))
+                foreach (string path in Directory.GetFiles(dir, "*.jsonl"))
                 {
                     files.Add(path);
                 }
-                foreach (string path in Directory.GetFiles(folder, "*.log", SearchOption.AllDirectories))
+                foreach (string path in Directory.GetFiles(dir, "*.log"))
                 {
                     files.Add(path);
+                }
+                foreach (string sub in Directory.GetDirectories(dir))
+                {
+                    CollectLogFiles(sub, files, warnings);
                 }
             }
             catch (Exception)
             {
+                // Locked or ACL-denied folder: skip this subtree and keep
+                // scanning the other branches instead of aborting the search.
+                if (warnings != null)
+                {
+                    warnings.Add(dir);
+                }
             }
-            files.Sort(StringComparer.OrdinalIgnoreCase);
-            return files;
+        }
+
+        /// <summary>Path of a log file relative to the scanned root folder, so
+        /// same-named files in different subfolders keep distinct identities.
+        /// Falls back to the given path when it is not under the root.</summary>
+        private static string MakeRelativeName(string path, string rootFolder)
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(rootFolder))
+                {
+                    string root = Path.GetFullPath(rootFolder);
+                    if (!root.EndsWith(Path.DirectorySeparatorChar.ToString()))
+                    {
+                        root += Path.DirectorySeparatorChar;
+                    }
+                    string full = Path.GetFullPath(path);
+                    if (full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return full.Substring(root.Length);
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // fall back to the original path below
+            }
+            return path;
         }
     }
 }

@@ -3,6 +3,7 @@
 // resolved once and stored in the table below.
 #include "pch.h"
 #include "WkwpEngine.h"
+#include <new>
 
 using namespace WinditWebKit;
 using Platform::String;
@@ -86,6 +87,10 @@ struct EngineTable
 static EngineTable g_engine = { nullptr };
 static EngineEventHandler^ g_callback;
 
+// upper bound for RunScript results: longer results are truncated by the
+// engine and reported to the caller as failures (see RunScript)
+static const int kScriptResultCapacity = 64 * 1024;
+
 // Resolves every engine export once. Returns false when the engine DLL cannot
 // be loaded (it must be present in the app package root).
 static bool EnsureEngine()
@@ -100,7 +105,6 @@ static bool EnsureEngine()
     {
         return false;
     }
-    g_engine.module = module;
 
 #define RESOLVE(field, name) \
     g_engine.field = reinterpret_cast<PFN_##field>(GetProcAddress(module, name))
@@ -137,7 +141,19 @@ static bool EnsureEngine()
     RESOLVE(view_edit_text, "wkwp_view_edit_text");
 #undef RESOLVE
 
-    return g_engine.init != nullptr && g_engine.view_create != nullptr;
+    // Cache the module only after the bootstrap exports resolved: a partially
+    // resolved table must never be treated as success, or the next call would
+    // take the cached-module fast path and invoke a null function pointer.
+    // Optional exports stay individually guarded at each call site.
+    if (g_engine.init == nullptr || g_engine.view_create == nullptr)
+    {
+        // clear the dangling pointers and unload so a later call retries cleanly
+        ZeroMemory(&g_engine, sizeof(g_engine));
+        FreeLibrary(module);
+        return false;
+    }
+    g_engine.module = module;
+    return true;
 }
 
 // Native event thunk: forwards engine events to the WinRT callback.
@@ -156,7 +172,7 @@ static void __stdcall NativeEvent(void* user, void* view, int ev, int value, con
 
 int WkwpEngine::Init(String^ resourceDirectory, String^ dataDirectory)
 {
-    if (!EnsureEngine())
+    if (!EnsureEngine() || g_engine.init == nullptr)
     {
         return -1;
     }
@@ -208,7 +224,7 @@ void WkwpEngine::ClearData(unsigned int flags)
 
 int64 WkwpEngine::CreateView(int width, int height, float deviceScale)
 {
-    if (!EnsureEngine())
+    if (!EnsureEngine() || g_engine.view_create == nullptr)
     {
         return 0;
     }
@@ -251,7 +267,7 @@ void WkwpEngine::Resume(int64 view)
 bool WkwpEngine::Paint(int64 view, const Platform::Array<uint8>^ pixels,
     int width, int height, int stride)
 {
-    if (!EnsureEngine() || pixels == nullptr)
+    if (!EnsureEngine() || pixels == nullptr || g_engine.view_paint == nullptr)
     {
         return false;
     }
@@ -321,12 +337,28 @@ String^ WkwpEngine::RunScript(int64 view, String^ script)
     {
         return nullptr;
     }
-    wchar_t buffer[2048];
+    wchar_t* buffer = new (std::nothrow) wchar_t[kScriptResultCapacity];
+    if (buffer == nullptr)
+    {
+        return nullptr;
+    }
     buffer[0] = L'\0';
-    g_engine.view_run_script(reinterpret_cast<void*>(view),
-        script == nullptr ? L"" : script->Data(), buffer, 2048);
-    buffer[2047] = L'\0';
-    return ref new String(buffer);
+    buffer[kScriptResultCapacity - 1] = L'\0'; // truncation sentinel
+    int rc = g_engine.view_run_script(reinterpret_cast<void*>(view),
+        script == nullptr ? L"" : script->Data(), buffer, kScriptResultCapacity);
+    // A full buffer means the engine cut the result short; an empty buffer with
+    // a zero status is a failed evaluation, not a script that produced an
+    // empty string. Both are reported as nullptr instead of corrupted output.
+    if (buffer[kScriptResultCapacity - 1] != L'\0' ||
+        buffer[kScriptResultCapacity - 2] != L'\0' ||
+        (rc == 0 && buffer[0] == L'\0'))
+    {
+        delete[] buffer;
+        return nullptr;
+    }
+    String^ result = ref new String(buffer);
+    delete[] buffer;
+    return result;
 }
 
 void WkwpEngine::SetUserAgent(int64 view, String^ userAgent)

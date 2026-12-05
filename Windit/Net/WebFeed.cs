@@ -54,7 +54,10 @@ namespace Windit.Net
         /// later pages come from the community-more-posts partial.</summary>
         public static Task<TaskResult> GetCommunityAsync(string subwindit, string after)
         {
-            string name = (subwindit ?? string.Empty).Trim().TrimStart('r', '/');
+            // strip at most one "r/" prefix (Strip is prefix-exact): TrimStart('r', '/')
+            // would strip an arbitrary run of leading 'r' and '/' and corrupt bare
+            // names that start with 'r' (e.g. "rust" -> "ust")
+            string name = Strip((subwindit ?? string.Empty).Trim(), "r/");
             if (name.Length == 0)
             {
                 return Task.FromResult(TaskResult.Fail("no subwindit"));

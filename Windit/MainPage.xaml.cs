@@ -33,6 +33,12 @@ namespace Windit
         private bool _popularStarted;
         private bool _profileStarted;
         private int _revision;
+        // true while LoadProfile is running: concurrent runs are dropped
+        private bool _profileLoading;
+        // true while the matching feed's cursor comes from the guest web feed
+        // (web cursors must never be passed to WinditApi.GetFeedAsync)
+        private bool _homeWebCursor;
+        private bool _popularWebCursor;
 
         public MainPage()
         {
@@ -211,8 +217,15 @@ namespace Windit
         private async System.Threading.Tasks.Task<ListingPage<Post>> GetFeedPageAsync(string subwindit, string after)
         {
             var page = new ListingPage<Post>();
-            if (Net.AuthService.HasUser)
+            // cursor provenance: a cursor taken from the web feed must go back
+            // to WebFeed and is meaningless to the JSON API, so a feed that fell
+            // back to the web source keeps paging that source; a fresh page
+            // (no cursor) always retries the JSON API
+            bool webCursor = !string.IsNullOrEmpty(after) &&
+                             (subwindit == null ? _homeWebCursor : _popularWebCursor);
+            if (Net.AuthService.HasUser && !webCursor)
             {
+                bool failed = false;
                 try
                 {
                     page = await WinditApi.GetFeedAsync(subwindit, _sort, _period, after);
@@ -221,19 +234,45 @@ namespace Windit
                 {
                     Logging.AppLog.LogException("net", "feed_api", ex);
                     page = new ListingPage<Post>();
+                    failed = true;
                 }
-                if (page.Items.Count > 0)
+                if (!failed)
                 {
+                    // a successful empty page is a legitimate end of pagination
+                    // (or an empty home): it must NOT fall back to the guest web
+                    // feed, whose foreign posts and cursor would leak into the
+                    // signed-in user's feed
+                    SetCursorSource(subwindit, false);
                     return page;
                 }
             }
-            Net.WebFeed.TaskResult web = await Net.WebFeed.GetPopularAsync(after);
+            // guest browsing, or JSON API failure: the web feed has its own
+            // cursor format, so only a web cursor may be forwarded to it
+            Net.WebFeed.TaskResult web = await Net.WebFeed.GetPopularAsync(webCursor ? after : null);
+            bool fromWeb = false;
             if (web.Result != null)
             {
                 page.Items.AddRange(web.Result.Posts);
                 page.After = web.Result.After;
+                fromWeb = true;
             }
+            SetCursorSource(subwindit, fromWeb);
             return page;
+        }
+
+        /// <summary>Records which source produced the latest cursor for a feed
+        /// (home = null subwindit, popular otherwise) so a web cursor is never
+        /// passed back to WinditApi.GetFeedAsync.</summary>
+        private void SetCursorSource(string subwindit, bool fromWebFeed)
+        {
+            if (subwindit == null)
+            {
+                _homeWebCursor = fromWebFeed;
+            }
+            else
+            {
+                _popularWebCursor = fromWebFeed;
+            }
         }
 
         // ------------------------------------------------------------ search
@@ -301,39 +340,54 @@ namespace Windit
 
         private async void LoadProfile()
         {
-            ProfileHost.Children.Clear();
-            if (!AuthService.HasUser)
+            // re-entrancy guard: AccountMenu_Click's pivot change triggers a
+            // first run through Pivot_SelectionChanged; a second interleaved
+            // run would render every profile section twice
+            if (_profileLoading)
             {
-                TextBlock hint = MakeText("Accedi con il tuo account Windit per votare, salvare, commentare e pubblicare. L'app usa il flusso OAuth per app installate.");
-                hint.TextWrapping = TextWrapping.Wrap;
-                hint.Margin = new Thickness(0, 8, 0, 16);
-                ProfileHost.Children.Add(hint);
-                Button login = MakeButton("accedi a Windit", Login_Click);
-                ProfileHost.Children.Add(login);
                 return;
             }
-
-            string name = AuthService.Username;
-            ProfileHost.Children.Add(MakeHeader("u/" + name));
-            UserProfile user = await WinditApi.GetUserAsync(name);
-            if (user != null)
+            _profileLoading = true;
+            try
             {
-                TextBlock stats = MakeText(Windit.Util.L10n.Format("str_karma_account", user.TotalKarmaText, user.CakeDay) + (user.IsGold ? "  ·  gold" : ""));
-                stats.Margin = new Thickness(0, 0, 0, 12);
-                ProfileHost.Children.Add(stats);
+                ProfileHost.Children.Clear();
+                if (!AuthService.HasUser)
+                {
+                    TextBlock hint = MakeText("Accedi con il tuo account Windit per votare, salvare, commentare e pubblicare. L'app usa il flusso OAuth per app installate.");
+                    hint.TextWrapping = TextWrapping.Wrap;
+                    hint.Margin = new Thickness(0, 8, 0, 16);
+                    ProfileHost.Children.Add(hint);
+                    Button login = MakeButton("accedi a Windit", Login_Click);
+                    ProfileHost.Children.Add(login);
+                    return;
+                }
+
+                string name = AuthService.Username;
+                ProfileHost.Children.Add(MakeHeader("u/" + name));
+                UserProfile user = await WinditApi.GetUserAsync(name);
+                if (user != null)
+                {
+                    TextBlock stats = MakeText(Windit.Util.L10n.Format("str_karma_account", user.TotalKarmaText, user.CakeDay) + (user.IsGold ? "  ·  gold" : ""));
+                    stats.Margin = new Thickness(0, 0, 0, 12);
+                    ProfileHost.Children.Add(stats);
+                }
+
+                ProfileHost.Children.Add(MakeHeader("i tuoi post"));
+                ListingPage<Post> mine = await WinditApi.GetUserPostsAsync(name, null);
+                RenderPosts(ProfileHost, mine.Items, true, null);
+
+                ProfileHost.Children.Add(MakeHeader("salvati"));
+                ListingPage<Post> saved = await WinditApi.GetUserSavedAsync(name, null);
+                RenderPosts(ProfileHost, saved.Items, true, null);
+
+                Button logout = MakeButton("esci dall'account", SignOut_Click);
+                logout.Margin = new Thickness(0, 18, 0, 0);
+                ProfileHost.Children.Add(logout);
             }
-
-            ProfileHost.Children.Add(MakeHeader("i tuoi post"));
-            ListingPage<Post> mine = await WinditApi.GetUserPostsAsync(name, null);
-            RenderPosts(ProfileHost, mine.Items, true, null);
-
-            ProfileHost.Children.Add(MakeHeader("salvati"));
-            ListingPage<Post> saved = await WinditApi.GetUserSavedAsync(name, null);
-            RenderPosts(ProfileHost, saved.Items, true, null);
-
-            Button logout = MakeButton("esci dall'account", SignOut_Click);
-            logout.Margin = new Thickness(0, 18, 0, 0);
-            ProfileHost.Children.Add(logout);
+            finally
+            {
+                _profileLoading = false;
+            }
         }
 
         private void Login_Click(object sender, RoutedEventArgs e)
@@ -364,17 +418,29 @@ namespace Windit
 
         private void RenderPosts(StackPanel host, List<Post> posts, bool append, RoutedEventHandler loadMore)
         {
+            // where the new post cards go: at the end, or at the position of the
+            // previous "load more" button so the search panel rows stay below
+            int insertAt = host.Children.Count;
             if (!append)
             {
                 host.Children.Clear();
+                insertAt = 0;
             }
             else
             {
-                // drop the previous "load more" button before appending
-                int last = host.Children.Count - 1;
-                if (last >= 0 && host.Children[last] is Button)
+                // drop the previous "load more" button before appending; it is
+                // located by its "load-more" Tag because in the search panel the
+                // community/user row Buttons also match "is Button" and can
+                // follow it, so the last child is not always the right element
+                for (int i = 0; i < host.Children.Count; i++)
                 {
-                    host.Children.RemoveAt(last);
+                    Button prev = host.Children[i] as Button;
+                    if (prev != null && "load-more".Equals(prev.Tag))
+                    {
+                        insertAt = i;
+                        host.Children.RemoveAt(i);
+                        break;
+                    }
                 }
             }
             foreach (Post post in posts)
@@ -387,13 +453,15 @@ namespace Windit
                 card.Bind(post);
                 card.ActionRequested += Card_Action;
                 card.Margin = new Thickness(0, 8, 0, 8);
-                host.Children.Add(card);
+                host.Children.Insert(insertAt, card);
+                insertAt++;
             }
             if (loadMore != null && posts.Count > 0)
             {
                 Button more = MakeButton("carica altri post", loadMore);
                 more.Margin = new Thickness(0, 8, 0, 8);
-                host.Children.Add(more);
+                more.Tag = "load-more";
+                host.Children.Insert(insertAt, more);
             }
         }
 
@@ -534,6 +602,11 @@ namespace Windit
             _afterHome = _afterPopular = null;
             HomeHost.Children.Clear();
             PopularHost.Children.Clear();
+            // both feed panels were cleared above: reset the started flags so
+            // LoadCurrentSection reloads whichever pivot the user opens next
+            // (LoadCurrentSectionForce below marks the pivot it reloads)
+            _homeStarted = false;
+            _popularStarted = false;
             LoadCurrentSectionForce();
             AppLog.LogAction("sort", AppLog.NewData("sort", sort.ToString()));
         }
@@ -542,8 +615,8 @@ namespace Windit
         {
             switch (MainPivot.SelectedIndex)
             {
-                case 0: LoadHome(false); break;
-                case 1: LoadPopular(false); break;
+                case 0: _homeStarted = true; LoadHome(false); break;
+                case 1: _popularStarted = true; LoadPopular(false); break;
             }
         }
 

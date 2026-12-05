@@ -159,7 +159,8 @@ def theme_dictionary(theme_name, token_values, display_name, is_dark):
             lines.append('    <SolidColorBrush x:Key="%s" Color="%s" />' % (key, normalize_hex(color)))
     # convenience aliases used by page chrome
     lines.append('    <!-- derived chrome brushes -->')
-    if "tone8" in token_values and "tone1" in token_values:
+    # derived chrome brushes need all seven tokens; skip them on partial themes
+    if all(k in token_values for k in ("canvas", "tone1", "tone2", "tone4", "tone5", "tone8", "primary")):
         lines.append('    <SolidColorBrush x:Key="BackgroundBrush" Color="%s" />' % normalize_hex(token_values["canvas"]))
         lines.append('    <SolidColorBrush x:Key="ForegroundBrush" Color="%s" />' % normalize_hex(token_values["tone1"]))
         lines.append('    <SolidColorBrush x:Key="SubtleBrush" Color="%s" />' % normalize_hex(token_values["tone2"]))
@@ -246,6 +247,10 @@ def arc_to_cubics(x1, y1, rx, ry, phi_deg, fa, fs, x2, y2):
     """SVG endpoint arc -> list of cubic segments [(c1,c2,end), ...]."""
     if rx == 0 or ry == 0:
         return [((x1, y1), (x2, y2), (x2, y2))]
+    if x1 == x2 and y1 == y2:
+        # SVG spec: identical arc endpoints make the segment a no-op, so omit
+        # it instead of dividing by zero on the degenerate radii term below
+        return []
     phi = phi_deg * 3.141592653589793 / 180.0
     cos_p, sin_p = (1.0, 0.0) if phi_deg % 360 == 0 else (math_cos(phi), math_sin(phi))
     dx2, dy2 = (x1 - x2) / 2.0, (y1 - y2) / 2.0
@@ -338,6 +343,9 @@ def path_to_portable(data):
     cx = cy = 0.0
     sx = sy = 0.0
     prev_ctrl = None
+    # last command letter: S reflects the control point only after C/S,
+    # T only after Q/T (SVG smooth-curve rule)
+    prev_cmd = None
     for cmd, args in tokenize_path(data):
         rel = cmd.islower()
         c = cmd.upper()
@@ -345,6 +353,8 @@ def path_to_portable(data):
         if c == "Z":
             out.append("Z")
             cx, cy = sx, sy
+            prev_ctrl = None
+            prev_cmd = "Z"
             continue
         step = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "T": 2, "A": 7}[c]
         first = True
@@ -386,7 +396,7 @@ def path_to_portable(data):
                 x2, y2, x, y = p
                 if rel:
                     x2, y2, x, y = cx + x2, cy + y2, cx + x, cy + y
-                x1, y1 = (2 * cx - prev_ctrl[0], 2 * cy - prev_ctrl[1]) if prev_ctrl else (cx, cy)
+                x1, y1 = (2 * cx - prev_ctrl[0], 2 * cy - prev_ctrl[1]) if prev_ctrl and prev_cmd in ("C", "S") else (cx, cy)
                 out.append("C %g %g %g %g %g %g" % (x1, y1, x2, y2, x, y))
                 prev_ctrl = (x2, y2)
                 cx, cy = x, y
@@ -404,7 +414,7 @@ def path_to_portable(data):
                 x, y = p
                 if rel:
                     x, y = cx + x, cy + y
-                qx, qy = (2 * cx - prev_ctrl[0], 2 * cy - prev_ctrl[1]) if prev_ctrl else (cx, cy)
+                qx, qy = (2 * cx - prev_ctrl[0], 2 * cy - prev_ctrl[1]) if prev_ctrl and prev_cmd in ("Q", "T") else (cx, cy)
                 c1 = (cx + 2.0 / 3.0 * (qx - cx), cy + 2.0 / 3.0 * (qy - cy))
                 c2 = (x + 2.0 / 3.0 * (qx - x), y + 2.0 / 3.0 * (qy - y))
                 out.append("C %g %g %g %g %g %g" % (c1[0], c1[1], c2[0], c2[1], x, y))
@@ -418,6 +428,7 @@ def path_to_portable(data):
                     out.append("C %g %g %g %g %g %g" % (c1[0], c1[1], c2[0], c2[1], end[0], end[1]))
                 cx, cy = x, y
             prev_ctrl = None if c in ("M", "L", "H", "V", "A") else prev_ctrl
+            prev_cmd = c
             first = False
     return " ".join(out)
 
@@ -497,7 +508,11 @@ def parse_vector(xml_path, colors):
                 rot = float(child.get(ANDROID + "rotation", "0"))
                 pivot_x = float(child.get(ANDROID + "pivotX", "0"))
                 pivot_y = float(child.get(ANDROID + "pivotY", "0"))
-                gm = (sx, 0.0, 0.0, sy, tx - pivot_x * sx + pivot_x, ty - pivot_y * sy + pivot_y)
+                # Android applies group transforms as scale, then rotate, then
+                # translate, so compose scale-about-pivot first and keep the
+                # translation outside the rotation (otherwise the translation
+                # vector itself gets rotated)
+                gm = (sx, 0.0, 0.0, sy, pivot_x - pivot_x * sx, pivot_y - pivot_y * sy)
                 if rot:
                     import math
                     r = math.radians(rot)
@@ -506,6 +521,8 @@ def parse_vector(xml_path, colors):
                             pivot_x - (cos_r * pivot_x - sin_r * pivot_y),
                             pivot_y - (sin_r * pivot_x + cos_r * pivot_y))
                     gm = mat_mul(gm, rotm)
+                # translation applied last
+                gm = mat_mul(gm, (1.0, 0.0, 0.0, 1.0, tx, ty))
                 walk(child, mat_mul(m, gm))
             elif tag.endswith("path"):
                 data = child.get(ANDROID + "pathData")
@@ -724,7 +741,10 @@ def main():
         small = typo.get("body_small_text_size", "12.0sp")
 
         def sp(v):
-            return v.replace("sp", "").replace(".0", "")
+            # strip only a trailing "sp" unit and a trailing ".0" suffix so
+            # that values like "1.02sp" keep their digits ("1.02", not "12")
+            s = v[:-2] if v.endswith("sp") else v
+            return s[:-2] if s.endswith(".0") else s
 
         typo_xaml = """<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -792,7 +812,7 @@ def main():
             fonts.append({"file": name, "family": family, "subfamily": sub,
                           "bytes": os.path.getsize(src)})
             shutil.copy2(src, os.path.join(out, "fonts", name))
-            if app and (name.startswith("reddit_sans") or name == "roboto_regular"):
+            if app and (name.startswith("reddit_sans") or os.path.splitext(name)[0] == "roboto_regular"):
                 shutil.copy2(src, os.path.join(app, "Assets", "Fonts", name))
     write_text(os.path.join(out, "fonts", "fonts.json"), json.dumps(fonts, indent=1))
     for f in fonts:

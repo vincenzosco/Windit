@@ -130,13 +130,24 @@ namespace Windit.Net
                 refresh = value as string;
             }
 
-            HttpResult result;
+            HttpResult result = null;
             if (!string.IsNullOrEmpty(refresh))
             {
                 AppLog.I("auth", "token_refresh", "refreshing access token");
                 result = await RequestTokenAsync("refresh_token=" + Uri.EscapeDataString(refresh));
+                if (!result.IsSuccess && (result.Status == 400 || result.Status == 401))
+                {
+                    // The refresh grant was rejected (revoked, expired or the
+                    // password changed): drop the dead credentials so later
+                    // calls stop retrying the doomed refresh forever, and fall
+                    // back to the installed_client guest grant below. Transient
+                    // failures (transport error, 5xx) keep the refresh token.
+                    AppLog.W("auth", "token_refresh_dead", "refresh token rejected (status " + result.Status + "), clearing stored tokens");
+                    ClearStoredTokens();
+                    result = null;
+                }
             }
-            else
+            if (result == null)
             {
                 AppLog.I("auth", "token_guest", "requesting installed_client token");
                 result = await RequestTokenAsync(
@@ -189,7 +200,16 @@ namespace Windit.Net
                 return false;
             }
             await LoadUsernameAsync();
-            return HasUser;
+            if (!HasUser)
+            {
+                // Identity lookup failed after the tokens were stored: roll
+                // back so the app is never left half-authenticated (every call
+                // would carry the user's Bearer token while the UI shows logged out).
+                AppLog.W("auth", "code_exchange_failed", "identity lookup failed, rolling back stored tokens");
+                ClearStoredTokens();
+                return false;
+            }
+            return true;
         }
 
         /// <summary>Password login through the same reddit auth servers the
@@ -245,6 +265,10 @@ namespace Windit.Net
             if (!HasUser)
             {
                 AppLog.W("auth", "login_password_failed", "token stored but identity lookup failed");
+                // Roll back the stored tokens so a failed identity lookup cannot
+                // leave a half-authenticated state (actions sent with the user's
+                // Bearer token while the UI shows logged out).
+                ClearStoredTokens();
                 return Windit.Util.L10n.Format("str_login_failed", "identity");
             }
             AppLog.I("auth", "login_ok", "logged in as u/" + Username);
@@ -259,6 +283,9 @@ namespace Windit.Net
             settings.Remove(KeyExpiresUtc);
             settings.Remove(KeyUsername);
             settings.Save();
+            // Purge the offline cache too: cached feeds are personalized per
+            // account and must not leak to the next user of this device.
+            Windit.Services.CacheService.Clear();
             AppLog.I("auth", "sign_out", "user signed out");
         }
 
@@ -274,6 +301,18 @@ namespace Windit.Net
             var headers = new Dictionary<string, string>();
             headers["Authorization"] = "Basic " + basic;
             return await HttpService.PostFormAsync("https://www.reddit.com/api/v1/access_token", formBody, headers);
+        }
+
+        /// <summary>Removes the stored tokens and username, rolling back a
+        /// partially completed login or a dead refresh grant.</summary>
+        private static void ClearStoredTokens()
+        {
+            var settings = IsolatedStorageSettings.ApplicationSettings;
+            settings.Remove(KeyAccessToken);
+            settings.Remove(KeyRefreshToken);
+            settings.Remove(KeyExpiresUtc);
+            settings.Remove(KeyUsername);
+            settings.Save();
         }
 
         private static bool StoreToken(string body)

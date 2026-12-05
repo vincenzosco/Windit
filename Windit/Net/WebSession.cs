@@ -34,7 +34,13 @@ namespace Windit.Net
 
         private const string CookieFile = "websession.cookies";
 
-        private static readonly CookieContainer Jar = new CookieContainer();
+        /// <summary>Maximum age of a restored web session. Cookies are saved
+        /// with a timestamp so a stale token_v2 cannot count as a valid
+        /// session forever after reddit invalidated it server-side.</summary>
+        private static readonly TimeSpan SessionMaxAge = TimeSpan.FromHours(24);
+
+        // not readonly: a dead session is dropped by replacing the jar
+        private static CookieContainer Jar = new CookieContainer();
         private static bool _loaded;
         private static bool _ready;
         private static readonly object Sync = new object();
@@ -50,7 +56,9 @@ namespace Windit.Net
         {
             lock (Sync)
             {
-                if (_ready)
+                // only short-circuit while the session cookie is still there:
+                // _ready alone must not mask a session that disappeared
+                if (_ready && HasCookie("token_v2"))
                 {
                     return true;
                 }
@@ -97,7 +105,11 @@ namespace Windit.Net
                 string solved = "https://www.reddit.com/login/?dest=x&solution=" + solution +
                                 "&js_challenge=1&jsc_token=" + token + "&jsc_orig_r=";
                 string after = await GetStringAsync(solved);
-                bool ok = HasCookie("token_v2") || (after != null && after.IndexOf("js_challenge") < 0);
+                // A session only counts as established when the token_v2 cookie
+                // is actually present: the old "page without the challenge
+                // marker" fallback also accepted WAF hard block pages as a
+                // working session and latched _ready with no usable cookie.
+                bool ok = HasCookie("token_v2");
                 if (ok)
                 {
                     _ready = true;
@@ -106,7 +118,8 @@ namespace Windit.Net
                 }
                 else
                 {
-                    AppLog.W("net", "web_session_failed", "challenge solution rejected");
+                    AppLog.W("net", "web_session_failed", "challenge solution rejected" +
+                        (after == null ? ", no response" : ", response " + after.Length + " chars"));
                 }
                 return ok;
             }
@@ -124,7 +137,59 @@ namespace Windit.Net
             {
                 return null;
             }
-            return await RequestAsync(url, accept, null);
+            string body = await RequestAsync(url, accept, null);
+            if (!LooksLikeChallengeOrBlock(body))
+            {
+                return body;
+            }
+            // reddit can invalidate the session at any time: a challenge or
+            // hard block page means token_v2 is dead. Drop the session and
+            // retry once with a freshly established one instead of handing
+            // the block page to callers as if it were the requested content.
+            AppLog.W("net", "web_session_stale", "challenge/block page for " + url + ", re-establishing session");
+            InvalidateSession();
+            if (!await EnsureAsync())
+            {
+                return null;
+            }
+            body = await RequestAsync(url, accept, null);
+            if (LooksLikeChallengeOrBlock(body))
+            {
+                // still blocked behind a fresh session: surface an error so
+                // callers do not report the block page as an empty result
+                AppLog.W("net", "web_session_blocked", "still blocked after re-challenge for " + url);
+                return null;
+            }
+            return body;
+        }
+
+        /// <summary>
+        /// True when the response is a WAF challenge stub or a hard block
+        /// page instead of the requested content (see the class doc: the WAF
+        /// serves both to clients without a usable web session).
+        /// </summary>
+        private static bool LooksLikeChallengeOrBlock(string body)
+        {
+            if (string.IsNullOrEmpty(body))
+            {
+                return false;
+            }
+            return body.IndexOf("js_challenge", StringComparison.Ordinal) >= 0 ||
+                   body.IndexOf("jsc_token", StringComparison.Ordinal) >= 0 ||
+                   body.IndexOf("whoa there, pardner", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   body.IndexOf("blocked by network security", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>Drops the current session (cookies + ready flag) so the
+        /// next EnsureAsync re-runs the challenge.</summary>
+        private static void InvalidateSession()
+        {
+            lock (Sync)
+            {
+                _ready = false;
+                Jar = new CookieContainer();
+            }
+            SaveCookies();
         }
 
         // ------------------------------------------------------------ request
@@ -206,6 +271,8 @@ namespace Windit.Net
             try
             {
                 var sb = new StringBuilder();
+                // save stamp first: restored cookies must expire (see LoadCookies)
+                sb.Append("#saved\t").Append(DateTime.UtcNow.Ticks).Append('\n');
                 foreach (Cookie c in Jar.GetCookies(new Uri("https://www.reddit.com")))
                 {
                     sb.Append(c.Name).Append('\t').Append(c.Value).Append('\n');
@@ -237,15 +304,38 @@ namespace Windit.Net
                     }
                     using (var reader = new StreamReader(new IsolatedStorageFileStream(CookieFile, FileMode.Open, iso)))
                     {
+                        var lines = new List<string>();
                         string line;
                         while ((line = reader.ReadLine()) != null)
                         {
-                            int tab = line.IndexOf('\t');
-                            if (tab <= 0)
+                            lines.Add(line);
+                        }
+                        long savedTicks = 0;
+                        foreach (string entry in lines)
+                        {
+                            int tab = entry.IndexOf('\t');
+                            if (tab > 0 && entry.Substring(0, tab) == "#saved")
+                            {
+                                long.TryParse(entry.Substring(tab + 1), out savedTicks);
+                            }
+                        }
+                        // Expire restored cookies: without this an old token_v2
+                        // counts as a valid session forever. Files written by
+                        // older versions carry no stamp and are treated as expired.
+                        if (savedTicks <= 0 ||
+                            DateTime.UtcNow - new DateTime(savedTicks, DateTimeKind.Utc) > SessionMaxAge)
+                        {
+                            AppLog.D("cache", "web_cookies_expired", "saved web session expired, discarding");
+                            return;
+                        }
+                        foreach (string entry in lines)
+                        {
+                            int tab = entry.IndexOf('\t');
+                            if (tab <= 0 || entry.Substring(0, tab) == "#saved")
                             {
                                 continue;
                             }
-                            var cookie = new Cookie(line.Substring(0, tab), line.Substring(tab + 1), "/", ".reddit.com");
+                            var cookie = new Cookie(entry.Substring(0, tab), entry.Substring(tab + 1), "/", ".reddit.com");
                             Jar.Add(new Uri("https://www.reddit.com"), cookie);
                         }
                     }

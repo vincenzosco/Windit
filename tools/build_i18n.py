@@ -40,6 +40,7 @@ T = [
     ("system_browser", "browser di sistema", "system browser", "przeglądarka systemowa"),
     ("search_btn", "cerca", "search", "szukaj"),
     ("client_id_hint", "client id dell'app &quot;installed app&quot; registrata su reddit.com/prefs/apps", "client id of the \"installed app\" registered at reddit.com/prefs/apps", "client id aplikacji „installed app” zarejestrowanej na reddit.com/prefs/apps"),
+    ("post_web_note", "Commenti non disponibili in navigazione anonima: accedi per leggere e scrivere commenti.", "Comments are not available while browsing anonymously: sign in to read and write comments.", "Komentarze są niedostępne podczas anonimowego przeglądania: zaloguj się, aby czytać i pisać komentarze."),
     ("link_url", "collegamento (URL)", "link (URL)", "link (URL)"),
     ("community", "community", "community", "społeczność"),
     ("community_hint", "community (es. askwindit)", "community (e.g. askwindit)", "społeczność (np. askwindit)"),
@@ -155,7 +156,9 @@ for slug, it, en, pl in T:
 
 # ---------------------------------------------------------------- dictionaries
 def xml_escape(s):
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    # Escape only bare '&' so pre-escaped entities (e.g. &quot;) are not double-escaped
+    s = re.sub(r'&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)', '&amp;', s)
+    return s.replace("<", "&lt;").replace(">", "&gt;")
 
 def write_dict(lang_idx, path):
     lines = [
@@ -217,7 +220,7 @@ for dp, _, fs in os.walk(ROOT):
                 return m.group(1) + 'Windit.Util.L10n.T("' + lit2key[val] + '")' + m.group(3)
             return m.group(0)
         # MessageBox.Show("...",   SetStatus(x, "..."),   .Text = "..."
-        t = re.sub(r'(MessageBox\.Show\()"([^"]*)("(?:,\s|\)))', repl_lit, t)
+        t = re.sub(r'(MessageBox\.Show\()"([^"]*)"(,\s|\))', repl_lit, t)
         t = re.sub(r'(SetStatus\([A-Za-z]+, )"([^"]*)"(\))', repl_lit, t)
         t = re.sub(r'(\.Text = )"([^"]*)"()', repl_lit, t)
         # MessageBox caption "Registri"

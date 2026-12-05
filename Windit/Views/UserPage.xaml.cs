@@ -19,6 +19,9 @@ namespace Windit.Views
     {
         private string _username;
         private int _revision;
+        // in-flight guard: concurrent Load() runs would interleave their
+        // children on ContentHost (duplicate headers and post cards)
+        private bool _loading;
 
         public UserPage()
         {
@@ -43,7 +46,7 @@ namespace Windit.Views
                 _revision = ThemeManager.Current.Revision;
                 ContentHost.Children.Clear();
             }
-            if (ContentHost.Children.Count == 0)
+            if (ContentHost.Children.Count == 0 && !_loading)
             {
                 Load();
             }
@@ -51,6 +54,12 @@ namespace Windit.Views
 
         private async void Load()
         {
+            if (_loading)
+            {
+                // a load is already in flight: ignore re-entrant calls
+                return;
+            }
+            _loading = true;
             SetStatus(Windit.Util.L10n.T("str_profile_loading"), true);
             ContentHost.Children.Clear();
 
@@ -79,6 +88,11 @@ namespace Windit.Views
             ListingPage<Post> saved = await WinditApi.GetUserSavedAsync(_username, null);
             foreach (Post post in saved.Items)
             {
+                // same "hide NSFW" policy as the posts loop above and SubwinditPage
+                if (post.Over18 && SettingsService.NsfwMode == "hide")
+                {
+                    continue;
+                }
                 var card = new PostCard();
                 card.Bind(post);
                 card.ActionRequested += Card_Action;
@@ -87,6 +101,7 @@ namespace Windit.Views
             }
 
             SetStatus(ContentHost.Children.Count <= 2 ? Windit.Util.L10n.T("str_profile_no_content") : "");
+            _loading = false;
         }
 
         private void Card_Action(object sender, PostActionEventArgs e)
@@ -119,6 +134,12 @@ namespace Windit.Views
 
         private void Refresh_Click(object sender, EventArgs e)
         {
+            if (_loading)
+            {
+                // ignore taps while a load is in flight instead of wiping
+                // the content it has already produced
+                return;
+            }
             ContentHost.Children.Clear();
             Load();
         }

@@ -46,9 +46,12 @@ def main():
         body = "".join('<path d="%s" fill="black" fill-rule="%s"/>' %
                        (p["data"], "evenodd" if p.get("fillType", "").lower().startswith("even") else "nonzero")
                        for p in entry["paths"])
-        vp = entry["viewport"][0] or 24.0
+        # use both viewport axes so non-square glyphs keep their aspect ratio
+        vp = entry["viewport"]
+        vp_w = vp[0] or 24.0
+        vp_h = (vp[1] if len(vp) > 1 else 0) or vp_w
         svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %g %g">%s</svg>'
-               % (size, size, vp, vp, body))
+               % (size, size, vp_w, vp_h, body))
         drawing = svg2rlg(io.StringIO(svg))
         png = renderPM.drawToString(drawing, fmt="PNG", bg=0xFFFFFF)
         img = Image.open(io.BytesIO(png)).convert("RGBA")

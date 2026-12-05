@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -22,8 +23,14 @@ namespace Windit.Controls
     /// </summary>
     public sealed class WebKitView : UserControl
     {
+        /// <summary>Bound on automatic engine startup retries after a failure.</summary>
+        private const int MaxEngineInitAttempts = 3;
+
         private static bool _engineReady;
-        private static WebKitView _active;
+        private static int _engineInitAttempts;
+
+        /// <summary>Engine event routing: which control owns which native view handle.</summary>
+        private static readonly Dictionary<long, WebKitView> LiveViews = new Dictionary<long, WebKitView>();
 
         private IntPtr _view = IntPtr.Zero;
         private readonly Image _surface;
@@ -37,6 +44,7 @@ namespace Windit.Controls
         private int _editSequence;
         private bool _editing;
         private bool _paintQueued;
+        private bool _engineErrorRaised;
 
         /// <summary>Raised when a page finished loading. Argument: the page URL.</summary>
         public event EventHandler<string> LoadFinished;
@@ -92,21 +100,45 @@ namespace Windit.Controls
 
         // ------------------------------------------------------------ engine
 
-        /// <summary>Starts the WebKit engine once for the whole app.</summary>
-        private static void EnsureEngine()
+        /// <summary>
+        /// Starts the WebKit engine once for the whole app. Returns false while
+        /// the engine is not ready; startup failures are logged and retried on
+        /// later calls, up to MaxEngineInitAttempts times.
+        /// </summary>
+        private static bool EnsureEngine()
         {
             if (_engineReady)
             {
-                return;
+                return true;
             }
+            if (_engineInitAttempts >= MaxEngineInitAttempts)
+            {
+                return false; // already failed for good, do not hammer the native engine
+            }
+            _engineInitAttempts++;
             // resources (icudt77l.dat, cacert.pem) ship at the package root,
             // profile data goes to the app local folder
             string resources = GetInstallPath();
             string data = GetLocalPath();
-            Wkwp.wkwp_init(resources, data, OnEngineEvent);
+            if (resources.Length == 0 || data.Length == 0)
+            {
+                // empty paths make the native init fail without a usable error
+                AppLog.E("net", "webkit_init", "engine paths unavailable, resources='" + resources + "' data='" + data + "'");
+                return false;
+            }
+            // wkwp_init returns 0 on success: only then may the engine be
+            // marked ready, so a startup failure is logged and retryable
+            // instead of silent and permanent
+            int rc = Wkwp.wkwp_init(resources, data, OnEngineEvent);
+            if (rc != 0)
+            {
+                AppLog.E("net", "webkit_init_failed", "wkwp_init returned " + rc);
+                return false;
+            }
             Wkwp.wkwp_set_memory_limit(120);
             _engineReady = true;
             AppLog.I("net", "webkit_init", "webkit engine started, resources=" + resources);
+            return true;
         }
 
         /// <summary>Install folder physical path (engine data files).</summary>
@@ -144,7 +176,14 @@ namespace Windit.Controls
         /// </summary>
         private static void OnEngineEvent(long view, int ev, int value, string message)
         {
-            WebKitView self = _active;
+            // Route each event to the control that owns the originating view
+            // handle: with several views alive the old "last active" shortcut
+            // delivered events to the wrong instance.
+            WebKitView self;
+            lock (LiveViews)
+            {
+                LiveViews.TryGetValue(view, out self);
+            }
             if (self == null)
             {
                 return;
@@ -154,6 +193,10 @@ namespace Windit.Controls
 
         private void HandleEvent(int ev, int value, string message)
         {
+            if (_view == IntPtr.Zero)
+            {
+                return; // view already destroyed: drop the stale marshalled event
+            }
             switch (ev)
             {
                 case Wkwp.EventNeedsDisplay:
@@ -168,6 +211,11 @@ namespace Windit.Controls
                     break;
 
                 case Wkwp.EventLoadCommitted:
+                    // first response arrived, page still loading: repaint only
+                    // and raise LoadFinished for the fully loaded page alone
+                    PaintNow();
+                    break;
+
                 case Wkwp.EventLoadFinished:
                     PaintNow();
                     if (LoadFinished != null)
@@ -260,10 +308,31 @@ namespace Windit.Controls
             {
                 return; // not laid out yet, retry on first size change
             }
-            EnsureEngine();
+            if (!EnsureEngine())
+            {
+                // surface the engine failure to the host page (once per
+                // instance) instead of silently rendering a black surface
+                if (!_engineErrorRaised)
+                {
+                    _engineErrorRaised = true;
+                    if (LoadFailed != null)
+                    {
+                        LoadFailed(this, "web engine failed to start");
+                    }
+                }
+                return;
+            }
             _scale = (float)(Application.Current.Host.Content.ScaleFactor / 100.0);
             _view = Wkwp.wkwp_view_create(dipW, dipH, _scale);
-            _active = this;
+            if (_view == IntPtr.Zero)
+            {
+                AppLog.E("net", "webkit_view", "wkwp_view_create failed for " + dipW + "x" + dipH);
+                return;
+            }
+            lock (LiveViews)
+            {
+                LiveViews[_view.ToInt64()] = this;
+            }
             AppLog.I("net", "webkit_view", "view " + dipW + "x" + dipH +
                 " scale " + _scale.ToString("0.##") + " handle " + _view);
         }
@@ -380,23 +449,27 @@ namespace Windit.Controls
         {
             if (_view != IntPtr.Zero)
             {
+                lock (LiveViews)
+                {
+                    LiveViews.Remove(_view.ToInt64());
+                }
                 Wkwp.wkwp_view_destroy(_view);
                 _view = IntPtr.Zero;
-                if (_active == this)
-                {
-                    _active = null;
-                }
             }
         }
 
         private void WebKitView_Unloaded(object sender, RoutedEventArgs e)
         {
-            // keep the view alive across page navigations: the engine state
-            // (cookies, session) is valuable; only stop pending loads
+            // stop pending loads and release the native view: pages are
+            // instantiated per navigation, so keeping the view alive here
+            // leaks one native renderer per login flow. The engine keeps its
+            // profile (cookies, session) in the data folder and survives the
+            // view, so the web-login state is preserved for the next view.
             if (_view != IntPtr.Zero)
             {
                 Wkwp.wkwp_view_stop(_view);
             }
+            DestroyView();
         }
 
         /// <summary>Called when the app is deactivated (tombstoning).</summary>

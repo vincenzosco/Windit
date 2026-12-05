@@ -16,6 +16,9 @@ namespace Windit.Views
     public partial class CommunitiesPage : PhoneApplicationPage
     {
         private int _revision;
+        // in-flight guard: concurrent Load() runs would interleave their
+        // rows on ListHost (duplicated community entries)
+        private bool _loading;
 
         public CommunitiesPage()
         {
@@ -33,7 +36,7 @@ namespace Windit.Views
                 _revision = ThemeManager.Current.Revision;
                 ListHost.Children.Clear();
             }
-            if (ListHost.Children.Count == 0)
+            if (ListHost.Children.Count == 0 && !_loading)
             {
                 Load();
             }
@@ -41,6 +44,13 @@ namespace Windit.Views
 
         private async void Load()
         {
+            if (_loading)
+            {
+                // a load is already in flight: ignore re-entrant calls
+                // (e.g. double-tapped refresh)
+                return;
+            }
+            _loading = true;
             ListHost.Children.Clear();
 
             if (AuthService.HasUser)
@@ -64,6 +74,7 @@ namespace Windit.Views
             {
                 ListHost.Children.Add(MakeText("Nessuna community caricata. Controlla la connessione."));
             }
+            _loading = false;
         }
 
         private UIElement MakeRow(Subwindit sub)
