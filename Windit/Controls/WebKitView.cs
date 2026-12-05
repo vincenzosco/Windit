@@ -211,6 +211,11 @@ namespace Windit.Controls
                     break;
 
                 case Wkwp.EventLoadCommitted:
+                    // first response arrived, page still loading: repaint only
+                    // and raise LoadFinished for the fully loaded page alone
+                    PaintNow();
+                    break;
+
                 case Wkwp.EventLoadFinished:
                     PaintNow();
                     if (LoadFinished != null)
