@@ -11,7 +11,9 @@ namespace Windit.Util
     /// </summary>
     public static class MarkdownLite
     {
-        private static readonly Regex HtmlTag = new Regex("<[^>]+>");
+        // only strip well-formed tags (letter right after "<" or "</") so
+        // plain-text comparisons like "1 < 2 and 3 > 0" keep their text
+        private static readonly Regex HtmlTag = new Regex("</?[a-zA-Z][^>]*>");
         private static readonly Regex MarkdownLink = new Regex(@"\[([^\]]+)\]\(([^)\s]+)\)");
         private static readonly Regex MarkdownImage = new Regex(@"!\[([^\]]*)\]\(([^)\s]+)\)");
         private static readonly Regex Bold = new Regex(@"\*\*(.+?)\*\*");
