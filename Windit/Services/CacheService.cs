@@ -51,7 +51,7 @@ namespace Windit.Services
                     {
                         writer.Write(MiniJson.Serialize(wrapper));
                     }
-                    Prune(store);
+                    Prune(store, FileNameFor(key));
                 }
             }
             catch (Exception ex)
@@ -143,30 +143,56 @@ namespace Windit.Services
             return total;
         }
 
-        private static void Prune(IsolatedStorageFile store)
+        private static void Prune(IsolatedStorageFile store, string keepFileName)
         {
             try
             {
                 string[] names = store.GetFileNames(CacheDirectory + "/*.json");
                 long total = 0;
-                var all = new List<string>(names);
-                for (int i = 0; i < all.Count; i++)
+                // Evict by the stored "t" timestamp, oldest first: the file name
+                // is a key hash and carries no age information, so name order
+                // would drop fresh entries first. The entry written by the
+                // current Save() is never evicted.
+                var entries = new List<KeyValuePair<double, string>>();
+                for (int i = 0; i < names.Length; i++)
                 {
-                    using (IsolatedStorageFileStream s = store.OpenFile(CacheDirectory + "/" + all[i], FileMode.Open, FileAccess.Read))
+                    double stamp = 0;
+                    long size = 0;
+                    try
                     {
-                        total += s.Length;
+                        using (IsolatedStorageFileStream s = store.OpenFile(CacheDirectory + "/" + names[i], FileMode.Open, FileAccess.Read))
+                        {
+                            size = s.Length;
+                            using (var reader = new StreamReader(s))
+                            {
+                                stamp = J.Num(MiniJson.Parse(reader.ReadToEnd()), "t", 0);
+                            }
+                        }
                     }
+                    catch (Exception)
+                    {
+                        // unreadable entry: treat it as the oldest so it is
+                        // evicted first instead of aborting the whole prune
+                        stamp = 0;
+                    }
+                    total += size;
+                    entries.Add(new KeyValuePair<double, string>(stamp, names[i]));
                 }
-                all.Sort(StringComparer.Ordinal);
+                entries.Sort((a, b) => a.Key.CompareTo(b.Key));
                 int index = 0;
-                while (total > MaxTotalBytes && index < all.Count)
+                while (total > MaxTotalBytes && index < entries.Count)
                 {
-                    using (IsolatedStorageFileStream s = store.OpenFile(CacheDirectory + "/" + all[index], FileMode.Open, FileAccess.Read))
+                    string name = entries[index].Value;
+                    index++;
+                    if (name == keepFileName)
+                    {
+                        continue;
+                    }
+                    using (IsolatedStorageFileStream s = store.OpenFile(CacheDirectory + "/" + name, FileMode.Open, FileAccess.Read))
                     {
                         total -= s.Length;
                     }
-                    store.DeleteFile(CacheDirectory + "/" + all[index]);
-                    index++;
+                    store.DeleteFile(CacheDirectory + "/" + name);
                 }
             }
             catch (Exception)
