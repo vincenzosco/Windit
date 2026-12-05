@@ -79,6 +79,11 @@ namespace Windit.Views
             ListingPage<Post> saved = await WinditApi.GetUserSavedAsync(_username, null);
             foreach (Post post in saved.Items)
             {
+                // same "hide NSFW" policy as the posts loop above and SubwinditPage
+                if (post.Over18 && SettingsService.NsfwMode == "hide")
+                {
+                    continue;
+                }
                 var card = new PostCard();
                 card.Bind(post);
                 card.ActionRequested += Card_Action;
