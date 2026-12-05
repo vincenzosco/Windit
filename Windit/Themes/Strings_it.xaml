@@ -111,6 +111,7 @@ Progetto di studio: non affiliato a Windit Inc.</sys:String>
     <sys:String x:Key="str_login_web_btn">oppure accedi dal browser</sys:String>
     <sys:String x:Key="str_login_script_needed">Per l'accesso con password reddit richiede un'app OAuth di tipo "script": creala su reddit.com/prefs/apps (30 secondi) e incolla client id e secret nelle impostazioni.</sys:String>
     <sys:String x:Key="str_post_web_note">Commenti non disponibili in navigazione anonima: accedi per leggere e scrivere commenti.</sys:String>
+    <sys:String x:Key="str_post_nsfw_login">Questo post è segnato come contenuto per adulti: accedi per vederlo.</sys:String>
     <sys:String x:Key="str_client_secret_label">secret dell'app (script)</sys:String>
     <sys:String x:Key="str_feed_loading">Caricamento della front page…</sys:String>
     <sys:String x:Key="str_popular_loading">Caricamento dei post popolari…</sys:String>

@@ -311,6 +311,8 @@ namespace Windit.Net
             post.UpvoteRatio = ToDouble(Get(attrs, "upvote-ratio"));
             post.Domain = Get(attrs, "domain");
             post.FlairText = Get(attrs, "flair-text");
+            // adult-content flag: the web markup uses over-18, some variants nsfw
+            post.Over18 = Get(attrs, "over-18") == "true" || Get(attrs, "nsfw") == "true";
 
             string permalink = Get(attrs, "permalink");
             if (!string.IsNullOrEmpty(permalink))

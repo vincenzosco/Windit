@@ -118,6 +118,7 @@ T = [
     ("login_web_btn", "oppure accedi dal browser", "or sign in via browser", "albo zaloguj przez przeglądarkę"),
     ("login_script_needed", "Per l'accesso con password reddit richiede un'app OAuth di tipo \"script\": creala su reddit.com/prefs/apps (30 secondi) e incolla client id e secret nelle impostazioni.", "Password sign-in requires a \"script\" type OAuth app: create one at reddit.com/prefs/apps (30 seconds) and paste its client id and secret in settings.", "Logowanie hasłem wymaga aplikacji OAuth typu \"script\": utwórz ją na reddit.com/prefs/apps (30 sekund) i wklej client id oraz secret w ustawieniach."),
     ("post_web_note", "Commenti non disponibili in navigazione anonima: accedi per leggere e scrivere commenti.", "Comments are not available while browsing anonymously: sign in to read and write comments.", "Komentarze są niedostępne podczas anonimowego przeglądania: zaloguj się, aby czytać i pisać komentarze."),
+    ("post_nsfw_login", "Questo post è segnato come contenuto per adulti: accedi per vederlo.", "This post is marked as adult content: sign in to view it.", "Ten post jest oznaczony jako treść dla dorosłych: zaloguj się, aby go zobaczyć."),
     ("client_secret_label", "secret dell'app (script)", "app secret (script)", "sekret aplikacji (script)"),
     # loading/empty states (progress indicator must spin ONLY for busy states)
     ("feed_loading", "Caricamento della front page…", "Loading the front page…", "Ładowanie strony głównej…"),

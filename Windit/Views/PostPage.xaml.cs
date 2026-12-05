@@ -180,6 +180,16 @@ namespace Windit.Views
                 ContentHost.Children.Add(link);
             }
 
+            // Adult content is hidden from anonymous visitors by Reddit itself:
+            // the web source would only answer with a login wall, so ask for
+            // sign-in right away instead of firing a request that cannot succeed.
+            if (_post.Over18 && !Windit.Net.AuthService.HasUser)
+            {
+                AppLog.I("net", "nsfw_requires_login", "adult post requires an account");
+                RenderWebNote(Windit.Util.L10n.T("str_post_nsfw_login"));
+                return;
+            }
+
             TextBlock header = MakeHeader("commenti (" + Format.Score(_post.NumComments) + ")");
             ContentHost.Children.Add(header);
 
@@ -220,10 +230,12 @@ namespace Windit.Views
 
         /// <summary>Web-source fallback UI: the post cannot be served by the
         /// JSON API, so explain and offer sign-in.</summary>
-        private void RenderWebNote()
+        private void RenderWebNote(string noteText = null)
         {
             var note = new TextBlock();
-            note.Text = Windit.Util.L10n.T("str_post_web_note");
+            note.Text = string.IsNullOrEmpty(noteText)
+                ? Windit.Util.L10n.T("str_post_web_note")
+                : noteText;
             note.TextWrapping = TextWrapping.Wrap;
             note.Foreground = ThemeManager.Brush("ForegroundBrush", "#FF000000");
             note.Margin = new Thickness(0, 6, 0, 12);

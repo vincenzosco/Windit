@@ -111,6 +111,7 @@ Study project: not affiliated with Windit Inc.</sys:String>
     <sys:String x:Key="str_login_web_btn">or sign in via browser</sys:String>
     <sys:String x:Key="str_login_script_needed">Password sign-in requires a "script" type OAuth app: create one at reddit.com/prefs/apps (30 seconds) and paste its client id and secret in settings.</sys:String>
     <sys:String x:Key="str_post_web_note">Comments are not available while browsing anonymously: sign in to read and write comments.</sys:String>
+    <sys:String x:Key="str_post_nsfw_login">This post is marked as adult content: sign in to view it.</sys:String>
     <sys:String x:Key="str_client_secret_label">app secret (script)</sys:String>
     <sys:String x:Key="str_feed_loading">Loading the front page…</sys:String>
     <sys:String x:Key="str_popular_loading">Loading popular posts…</sys:String>

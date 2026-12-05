@@ -276,6 +276,12 @@
     <Content Include="libGLESv2.dll" />
     <Content Include="icudt77l.dat" />
     <Content Include="cacert.pem" />
+    <!-- App-local Visual C++ 2013 runtime (ARM): Windit.WebKit.dll and wkwp.dll
+         need these next to them in the package root. See docs/BUILD.md. -->
+    <Content Include="msvcr120_app.dll" />
+    <Content Include="msvcp120_app.dll" />
+    <Content Include="vccorlib120_app.dll" />
+    <Content Include="vcomp120_app.dll" />
     <Content Include="Assets\polyfill.js" />
     <Content Include="Assets\Fonts\windit_sans_regular.ttf" />
     <Content Include="Assets\Fonts\windit_sans_bold.ttf" />

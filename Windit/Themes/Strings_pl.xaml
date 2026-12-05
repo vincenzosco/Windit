@@ -111,6 +111,7 @@ Projekt edukacyjny: niepowiązany z Windit Inc.</sys:String>
     <sys:String x:Key="str_login_web_btn">albo zaloguj przez przeglądarkę</sys:String>
     <sys:String x:Key="str_login_script_needed">Logowanie hasłem wymaga aplikacji OAuth typu "script": utwórz ją na reddit.com/prefs/apps (30 sekund) i wklej client id oraz secret w ustawieniach.</sys:String>
     <sys:String x:Key="str_post_web_note">Komentarze są niedostępne podczas anonimowego przeglądania: zaloguj się, aby czytać i pisać komentarze.</sys:String>
+    <sys:String x:Key="str_post_nsfw_login">Ten post jest oznaczony jako treść dla dorosłych: zaloguj się, aby go zobaczyć.</sys:String>
     <sys:String x:Key="str_client_secret_label">sekret aplikacji (script)</sys:String>
     <sys:String x:Key="str_feed_loading">Ładowanie strony głównej…</sys:String>
     <sys:String x:Key="str_popular_loading">Ładowanie popularnych postów…</sys:String>
