@@ -19,6 +19,7 @@ namespace Windit.Views
     {
         private string _state;
         private bool _busy;
+        private string _pendingRedirect;
 
         public LoginPage()
         {
@@ -42,6 +43,7 @@ namespace Windit.Views
             }
             _busy = true;
             LoginButton.IsEnabled = false;
+            WebLoginButton.IsEnabled = false;
             ShowStatus(L10n.T("str_logging_in"));
             try
             {
@@ -50,6 +52,9 @@ namespace Windit.Views
                     PasswordBox.Password);
                 if (error == null)
                 {
+                    // Password login won the race: discard any queued web
+                    // redirect so its stale code cannot switch the account.
+                    _pendingRedirect = null;
                     string user = AuthService.Username ?? "?";
                     AppLog.I("auth", "login_ok", "password login completed as u/" + user);
                     MessageBox.Show(L10n.Format("str_login_success", user),
@@ -73,6 +78,8 @@ namespace Windit.Views
             {
                 _busy = false;
                 LoginButton.IsEnabled = true;
+                WebLoginButton.IsEnabled = true;
+                DrainPendingRedirect();
             }
         }
 
@@ -80,6 +87,10 @@ namespace Windit.Views
 
         private void WebLogin_Click(object sender, RoutedEventArgs e)
         {
+            if (_busy)
+            {
+                return;
+            }
             _state = Guid.NewGuid().ToString("N");
             BrowserPanel.Visibility = Visibility.Visible;
             string url = AuthService.BuildAuthorizeUrl(_state);
@@ -97,13 +108,27 @@ namespace Windit.Views
 
         private async void Browser_LoadFinished(object sender, string url)
         {
-            if (_busy || string.IsNullOrEmpty(url))
+            if (string.IsNullOrEmpty(url))
             {
+                return;
+            }
+            if (_busy)
+            {
+                // An auth request is in flight: never drop an OAuth redirect -
+                // its authorization code is single-use and LoadFinished does
+                // not re-fire for this URL. Queue it and process it when the
+                // current request completes; ordinary navigations are ignorable.
+                if (!string.IsNullOrEmpty(ExtractQueryValue(url, "code")))
+                {
+                    _pendingRedirect = url;
+                }
                 return;
             }
             try
             {
-                AppLog.D("auth", "browser_nav", url);
+                // Never log the raw redirect URL: it carries the single-use
+                // authorization code and state. Log the origin/path only.
+                AppLog.D("auth", "browser_nav", url.Split('?')[0]);
                 string code = ExtractQueryValue(url, "code");
                 if (string.IsNullOrEmpty(code))
                 {
@@ -115,12 +140,15 @@ namespace Windit.Views
                 string state = ExtractQueryValue(url, "state");
                 if (string.IsNullOrEmpty(state) || state != _state)
                 {
-                    AppLog.W("auth", "state_mismatch", "oauth state mismatch (got '" + (state ?? "<none>") + "'), ignoring code");
+                    // Do not log the received state value either.
+                    AppLog.W("auth", "state_mismatch", "oauth state mismatch, ignoring code");
                     ShowStatus(L10n.Format("str_login_failed", "state"));
                     return;
                 }
 
                 _busy = true;
+                LoginButton.IsEnabled = false;
+                WebLoginButton.IsEnabled = false;
                 ShowStatus(L10n.T("str_logging_in"));
                 bool ok = await AuthService.ExchangeCodeAsync(code);
                 if (ok)
@@ -148,6 +176,21 @@ namespace Windit.Views
             finally
             {
                 _busy = false;
+                LoginButton.IsEnabled = true;
+                WebLoginButton.IsEnabled = true;
+                DrainPendingRedirect();
+            }
+        }
+
+        /// <summary>Processes a redirect that arrived while another auth
+        /// request was in flight (see Browser_LoadFinished).</summary>
+        private void DrainPendingRedirect()
+        {
+            string pending = _pendingRedirect;
+            _pendingRedirect = null;
+            if (!string.IsNullOrEmpty(pending))
+            {
+                Browser_LoadFinished(null, pending);
             }
         }
 
