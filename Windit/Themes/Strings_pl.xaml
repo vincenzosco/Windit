@@ -21,7 +21,10 @@
 </sys:String>
     <sys:String x:Key="str_url_invalid">Nieprawidłowy adres URL.</sys:String>
     <sys:String x:Key="str_about_text">Windit 1.0 - klient Windit dla Windows Phone 8.1 Silverlight.
-</sys:String>
+Motywy, ikony i typografia wyodrębnione z aplikacji Windit na Androida 2026.48.1 (apktool).
+Ikony to geometria XAML wyprowadzona z oryginalnych VectorDrawable; czcionki Windit Sans są dołączone jako zasoby aplikacji.
+Projekt edukacyjny: niepowiązany z Windit Inc.</sys:String>
+    <sys:String x:Key="str_share_status">Windit dla Windows Phone</sys:String>
     <sys:String x:Key="str_xaml_parse_failed">Błąd parsowania XAML:
 </sys:String>
     <sys:String x:Key="str_sign_in">zaloguj się</sys:String>

@@ -1,10 +1,10 @@
-# Reddit 2026.48.1 - estrazione asset
+# Reddit 2026.48.1 - asset extraction
 
-Sorgente: `base.apk` (split apks) decodificato con apktool 2.9.3.
+Source: `base.apk` (split APKs) decoded with apktool 2.9.3.
 
-## Temi trovati (7)
+## Themes found (7)
 
-| Tema | Canvas | Primary | Upvote | Downvote | Tone1 (testo) |
+| Theme | Canvas | Primary | Upvote | Downvote | Tone1 (text) |
 |---|---|---|---|---|---|
 | alienblue | #fff1f3f5 | #ff006dc6 | #ffff4500 | #ff7193ff | #ff0a0a0a |
 | night | #ff0a0a0a | #ff006dc6 | #ffff4500 | #ff94b3ff | #ffd4d7d9 |
@@ -14,38 +14,38 @@ Sorgente: `base.apk` (split apks) decodificato con apktool 2.9.3.
 | trees | #fff6fee6 | #ff5ace33 | #ffff4500 | #ff7193ff | #ff255d35 |
 | anonymousbrowsing | #ff0a0a0a | #ff00ccc0 | #ffff4500 | #ff7193ff | #ffd4d7d9 |
 
-Ogni tema ha 26 token (canvas, tone1-8, primary, secondary, upvote, downvote, positive, negative, caution, danger, moderator, live, coins, self, highlight, nsfw, online, offline, admin) -> `Themes/Theme_<nome>.xaml`.
+Each theme has 26 tokens (canvas, tone1-8, primary, secondary, upvote, downvote, positive, negative, caution, danger, moderator, live, coins, self, highlight, nsfw, online, offline, admin) -> `Themes/Theme_<name>.xaml`.
 
-## Font (14)
+## Fonts (14)
 
-- `reddit_sans_bold.ttf` - famiglia **Reddit Sans** (Bold), 181992 byte
-- `reddit_sans_extrabold.ttf` - famiglia **Reddit Sans ExtraBold** (Regular), 182888 byte
-- `reddit_sans_regular.ttf` - famiglia **Reddit Sans** (Regular), 180192 byte
-- `reddit_sans_semi_bold.ttf` - famiglia **Reddit Sans SemiBold** (Regular), 181780 byte
-- `roboto_bold.ttf` - famiglia **Roboto** (Bold), 159900 byte
-- `roboto_bold_italic.ttf` - famiglia **Roboto** (Bold Italic), 166256 byte
-- `roboto_italic.ttf` - famiglia **Roboto** (Italic), 165268 byte
-- `roboto_medium_numbers.ttf` - famiglia **Roboto Medium** (Regular), 3316 byte
-- `roboto_mono_italic.ttf` - famiglia **Roboto Mono** (Italic), 94836 byte
-- `roboto_mono_regular.ttf` - famiglia **Roboto Mono** (Regular), 87540 byte
-- `roboto_regular.ttf` - famiglia **Roboto** (Regular), 159108 byte
-- `roboto_semi_bold.ttf` - famiglia **Roboto SemiBold** (Regular), 159876 byte
-- `roboto_semi_bold_italic.ttf` - famiglia **Roboto SemiBold** (Italic), 166148 byte
-- `robotomedium.ttf` - famiglia **Roboto Medium** (Regular), 162588 byte
+- `reddit_sans_bold.ttf` - family **Reddit Sans** (Bold), 181992 bytes
+- `reddit_sans_extrabold.ttf` - family **Reddit Sans ExtraBold** (Regular), 182888 bytes
+- `reddit_sans_regular.ttf` - family **Reddit Sans** (Regular), 180192 bytes
+- `reddit_sans_semi_bold.ttf` - family **Reddit Sans SemiBold** (Regular), 181780 bytes
+- `roboto_bold.ttf` - family **Roboto** (Bold), 159900 bytes
+- `roboto_bold_italic.ttf` - family **Roboto** (Bold Italic), 166256 bytes
+- `roboto_italic.ttf` - family **Roboto** (Italic), 165268 bytes
+- `roboto_medium_numbers.ttf` - family **Roboto Medium** (Regular), 3316 bytes
+- `roboto_mono_italic.ttf` - family **Roboto Mono** (Italic), 94836 bytes
+- `roboto_mono_regular.ttf` - family **Roboto Mono** (Regular), 87540 bytes
+- `roboto_regular.ttf` - family **Roboto** (Regular), 159108 bytes
+- `roboto_semi_bold.ttf` - family **Roboto SemiBold** (Regular), 159876 bytes
+- `roboto_semi_bold_italic.ttf` - family **Roboto SemiBold** (Italic), 166148 bytes
+- `robotomedium.ttf` - family **Roboto Medium** (Regular), 162588 bytes
 
-## Icone vettoriali
+## Vector icons
 
-- 973 VectorDrawable analizzati (719 con comandi ad arco convertiti in Bezier cubiche)
-- `icons/geometry.json`: tutti i path in formato portabile
-- `icons/xaml/*.xaml`: snippet XAML per icona (colori esatti)
-- `icons/RedditIcons_All.xaml`: dizionario completo; `Themes/RedditIcons.xaml` contiene le 48 icone usate dall'app
+- 973 VectorDrawables analyzed (719 with arc commands converted to cubic Béziers)
+- `icons/geometry.json`: all paths in portable format
+- `icons/xaml/*.xaml`: XAML snippet per icon (exact colours)
+- `icons/RedditIcons_All.xaml`: complete dictionary; `Themes/RedditIcons.xaml` contains the 48 icons used by the app
 
-## Immagini raster
+## Raster images
 
-- 115 immagini convertite in PNG (webp -> png) sotto `images/`
-- asset del progetto WP: `Assets/ApplicationIcon.png` (100x100), `Assets/Tiles/FlipCycleTile*.png` (159/336/691), `Background.png` (480x800)
+- 115 images converted to PNG (webp -> png) under `images/`
+- WP project assets: `Assets/ApplicationIcon.png` (100x100), `Assets/Tiles/FlipCycleTile*.png` (159/336/691), `Background.png` (480x800)
 
-## Tipografia
+## Typography
 
 - abc_dialog_corner_radius_material = 2.0dip
 - abc_text_size_body_1_material = 14.0sp

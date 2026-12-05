@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>Italiano</strong> · <a href="README.en.md">English</a> · <a href="README.pl.md">Polski</a>
+  <a href="README.md">English</a> · <strong>Italiano</strong> · <a href="README.pl.md">Polski</a>
 </p>
 
 <p align="center">
@@ -67,8 +67,9 @@ login OAuth con un proprio client id.
 
 ## Installa
 
-Servono Windows, Visual Studio 2015 (o MSBuild 14.0) e il Windows Phone 8.1
-SDK. Comandi completi e requisiti: [docs/BUILD.md](docs/BUILD.md).
+Servono Windows, Visual Studio 2013 (o MSBuild 12.0) e il Windows Phone 8.1
+SDK: il ponte WebKit (`Windit.WebKit`) usa il toolset phone `v120_wp81`, che
+MSBuild 14 non include. Comandi completi e requisiti: [docs/BUILD.md](docs/BUILD.md).
 
 **Build**: incolla questo in PowerShell, dalla root del repo.
 

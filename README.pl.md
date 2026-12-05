@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="README.it.md">Italiano</a> · <a href="README.en.md">English</a> · <strong>Polski</strong>
+  <a href="README.md">English</a> · <a href="README.it.md">Italiano</a> · <strong>Polski</strong>
 </p>
 
 <p align="center">
@@ -69,8 +69,9 @@ pisania potrzebne jest logowanie OAuth z własnym client id.
 
 ## Instalacja
 
-Potrzebujesz Windowsa, Visual Studio 2015 (lub MSBuild 14.0) i Windows Phone
-8.1 SDK. Pełne komendy i wymagania: [docs/BUILD.md](docs/BUILD.md).
+Potrzebujesz Windowsa, Visual Studio 2013 (lub MSBuild 12.0) i Windows Phone
+8.1 SDK: mostek WebKit (`Windit.WebKit`) używa toolsetu phone `v120_wp81`,
+którego MSBuild 14 nie zawiera. Pełne komendy i wymagania: [docs/BUILD.md](docs/BUILD.md).
 
 **Build**: wklej to do PowerShell, w katalogu głównym repo.
 

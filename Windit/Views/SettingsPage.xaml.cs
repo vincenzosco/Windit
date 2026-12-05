@@ -75,11 +75,7 @@ namespace Windit.Views
             RedirectUriBox.Text = SettingsService.RedirectUri;
             SignOutButton.Visibility = AuthService.HasUser ? Visibility.Visible : Visibility.Collapsed;
 
-            AboutText.Text = "Windit 1.0 - client Windit per Windows Phone 8.1 Silverlight.\n" +
-                             "Temi, icone e tipografia estratti dall'app Windit Android 2026.48.1 (apktool).\n" +
-                             "Le icone sono geometrie XAML derivate dai VectorDrawable originali; i font " +
-                             "Windit Sans sono inclusi come risorse dell'app.\n" +
-                             "Progetto di studio: non affiliato a Windit Inc.";
+            AboutText.Text = Windit.Util.L10n.T("str_about_text");
             _loading = false;
         }
 
@@ -185,7 +181,7 @@ namespace Windit.Views
             try
             {
                 var task = new Microsoft.Phone.Tasks.ShareStatusTask();
-                task.Status = "Windit per Windows Phone";
+                task.Status = Windit.Util.L10n.T("str_share_status");
                 task.Show();
                 AppLog.LogAction("store", AppLog.NewData("action", "share"));
             }

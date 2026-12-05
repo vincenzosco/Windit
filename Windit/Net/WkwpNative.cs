@@ -1,33 +1,29 @@
 using System;
-using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Windit.Net
 {
     /// <summary>
-    /// P/Invoke bindings for the WebKit engine shipped with the MetroSurf
+    /// Managed facade over the WebKit engine shipped with the MetroSurf
     /// project (https://github.com/MetroSurf/MetroSurf).
     ///
-    /// The engine is two native libraries: wkwp.dll (the window/bridge layer)
-    /// and webkit.dll (the WebKit renderer). Pages are rendered into a 32-bit
-    /// pixel buffer that the app blits to the screen, and page events (load
-    /// state, title, text editing, repaint requests) arrive through a single
-    /// callback.
+    /// The engine is two native libraries: wkwp.dll (bridge layer) and
+    /// webkit.dll (the WebKit renderer). The Windows Phone Silverlight
+    /// runtime cannot P/Invoke native DLLs, so all calls go through the
+    /// Windit.WebKit native WinRT component, which loads wkwp.dll and
+    /// forwards the engine events back here.
     ///
-    /// The signatures below were taken from the MetroSurf application's own
-    /// interop declarations and its engine protocol constants.
+    /// Signatures follow the MetroSurf application's own interop
+    /// declarations and engine protocol constants.
     /// </summary>
     public static class Wkwp
     {
-        /// <summary>Native library name; the DLL must be at the package root.</summary>
-        public const string Dll = "wkwp.dll";
-
-        // ---- engine events (parameter "ev" of EventCallback) ----
-        /// <summary>A page load started. value/text unused.</summary>
+        // ---- engine events (parameter "ev" of the engine callback) ----
+        /// <summary>A page load started.</summary>
         public const int EventLoadStarted = 1;
-        /// <summary>First response arrived; the page exists. text = current URL.</summary>
+        /// <summary>First response arrived; the page exists.</summary>
         public const int EventLoadCommitted = 2;
-        /// <summary>Page fully loaded. text = current URL.</summary>
+        /// <summary>Page fully loaded.</summary>
         public const int EventLoadFinished = 3;
         /// <summary>Load failed. text = error description.</summary>
         public const int EventLoadFailed = 4;
@@ -41,7 +37,7 @@ namespace Windit.Net
         public const int EventAlert = 8;
         /// <summary>Load progress. value = percent (0-100).</summary>
         public const int EventProgress = 9;
-        /// <summary>Document size changed. text = size description.</summary>
+        /// <summary>Document size changed.</summary>
         public const int EventContentsSize = 11;
         /// <summary>Text input focused. value = keyboard type, text = field text.</summary>
         public const int EventEditingStarted = 12;
@@ -49,7 +45,7 @@ namespace Windit.Net
         public const int EventEditingEnded = 13;
         /// <summary>Field text changed in the page. text = new text.</summary>
         public const int EventEditingChanged = 14;
-        /// <summary>Selection inside a field changed. text = selection info.</summary>
+        /// <summary>Selection inside a field changed.</summary>
         public const int EventSelectionChanged = 15;
         /// <summary>The web process crashed.</summary>
         public const int EventPageCrashed = 16;
@@ -80,7 +76,7 @@ namespace Windit.Net
         /// <summary>Flag: the keyboard was requested by a user gesture.</summary>
         public const int KeyboardUserGesture = 0x100;
 
-        // ---- flags for wkwp_clear_data ----
+        // ---- flags for ClearData ----
         public const uint ClearCookies = 0x1;
         public const uint ClearLocalStorage = 0x2;
         public const uint ClearIndexedDB = 0x4;
@@ -88,149 +84,204 @@ namespace Windit.Net
         public const uint ClearCacheStorage = 0x10;
 
         /// <summary>
-        /// Engine event sink. Runs on an engine thread: marshal to the UI
-        /// thread before touching any control.
+        /// Engine event sink. It runs on an engine thread: the caller must
+        /// marshal to the UI thread before touching any control.
         /// </summary>
-        [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        public delegate void EventCallback(IntPtr user, IntPtr view, int ev, int value, IntPtr text);
+        public delegate void EventCallback(long view, int ev, int value, string text);
+
+        private static EventCallback _callback;
 
         // ---- engine lifecycle ----
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        public static extern int wkwp_init(string resourceDirectory, string dataDirectory,
-            EventCallback callback, IntPtr user);
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_set_memory_limit(int megabytes);
+        /// <summary>Starts the engine. Returns 0 on success.</summary>
+        public static int wkwp_init(string resourceDirectory, string dataDirectory,
+            EventCallback callback)
+        {
+            _callback = callback;
+            WinditWebKit.WkwpEngine.Callback = OnEngineEvent;
+            return WinditWebKit.WkwpEngine.Init(resourceDirectory, dataDirectory);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_memory_warning(int critical);
+        private static void OnEngineEvent(long view, int ev, int value, string text)
+        {
+            EventCallback callback = _callback;
+            if (callback != null)
+            {
+                callback(view, ev, value, text);
+            }
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_restore_session(int restore);
+        public static int wkwp_version()
+        {
+            return WinditWebKit.WkwpEngine.Version;
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_clear_data(uint flags);
+        public static void wkwp_set_memory_limit(int megabytes)
+        {
+            WinditWebKit.WkwpEngine.SetMemoryLimit(megabytes);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        public static extern int wkwp_add_user_script(string source, int atDocumentStart, int allFrames);
+        public static void wkwp_memory_warning(int critical)
+        {
+            WinditWebKit.WkwpEngine.MemoryWarning(critical);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_remove_user_script(int id);
+        public static void wkwp_restore_session(int restore)
+        {
+            WinditWebKit.WkwpEngine.RestoreSession(restore != 0);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern int wkwp_version();
+        public static void wkwp_clear_data(uint flags)
+        {
+            WinditWebKit.WkwpEngine.ClearData(flags);
+        }
 
         // ---- views ----
-        /// <summary>Creates a software-rendered view of the given DIP size.
-        /// The paint buffer must be (width*deviceScale) x (height*deviceScale).</summary>
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern IntPtr wkwp_view_create(int width, int height, float deviceScale);
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_destroy(IntPtr view);
+        /// <summary>Creates a software-rendered view of the given DIP size.</summary>
+        public static IntPtr wkwp_view_create(int width, int height, float deviceScale)
+        {
+            return new IntPtr(WinditWebKit.WkwpEngine.CreateView(width, height, deviceScale));
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_resize(IntPtr view, int width, int height);
+        public static void wkwp_view_destroy(IntPtr view)
+        {
+            WinditWebKit.WkwpEngine.DestroyView(view.ToInt64());
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_suspend(IntPtr view);
+        public static void wkwp_view_resize(IntPtr view, int width, int height)
+        {
+            WinditWebKit.WkwpEngine.Resize(view.ToInt64(), width, height);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_resume(IntPtr view);
+        public static void wkwp_view_suspend(IntPtr view)
+        {
+            WinditWebKit.WkwpEngine.Suspend(view.ToInt64());
+        }
 
-        /// <summary>Renders the page into pixels (32-bit BGRA, stride in bytes).
-        /// Returns non-zero when new pixels were drawn.</summary>
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern int wkwp_view_paint(IntPtr view, byte[] pixels,
-            int width, int height, int stride);
+        public static void wkwp_view_resume(IntPtr view)
+        {
+            WinditWebKit.WkwpEngine.Resume(view.ToInt64());
+        }
+
+        /// <summary>Renders the page into pixels (32-bit BGRA, stride in bytes).</summary>
+        public static int wkwp_view_paint(IntPtr view, byte[] pixels,
+            int width, int height, int stride)
+        {
+            return WinditWebKit.WkwpEngine.Paint(view.ToInt64(), pixels, width, height, stride)
+                ? 1 : 0;
+        }
 
         // ---- navigation ----
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        public static extern void wkwp_view_load_url(IntPtr view, string url);
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        public static extern void wkwp_view_load_html(IntPtr view, string html, string baseUrl);
+        public static void wkwp_view_load_url(IntPtr view, string url)
+        {
+            WinditWebKit.WkwpEngine.LoadUrl(view.ToInt64(), url);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_stop(IntPtr view);
+        public static void wkwp_view_load_html(IntPtr view, string html, string baseUrl)
+        {
+            WinditWebKit.WkwpEngine.LoadHtml(view.ToInt64(), html, baseUrl);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_reload(IntPtr view);
+        public static void wkwp_view_stop(IntPtr view)
+        {
+            WinditWebKit.WkwpEngine.Stop(view.ToInt64());
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_go_back(IntPtr view);
+        public static void wkwp_view_reload(IntPtr view)
+        {
+            WinditWebKit.WkwpEngine.Reload(view.ToInt64());
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern int wkwp_view_can_go_back(IntPtr view);
+        public static void wkwp_view_go_back(IntPtr view)
+        {
+            WinditWebKit.WkwpEngine.GoBack(view.ToInt64());
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_go_forward(IntPtr view);
+        public static int wkwp_view_can_go_back(IntPtr view)
+        {
+            return WinditWebKit.WkwpEngine.CanGoBack(view.ToInt64()) ? 1 : 0;
+        }
+
+        public static void wkwp_view_go_forward(IntPtr view)
+        {
+            WinditWebKit.WkwpEngine.GoForward(view.ToInt64());
+        }
 
         // ---- scripts and user agent ----
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        public static extern void wkwp_view_set_user_agent(IntPtr view, string userAgent);
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        public static extern int wkwp_view_get_user_agent(IntPtr view, StringBuilder result, int capacity);
+        public static void wkwp_view_set_user_agent(IntPtr view, string userAgent)
+        {
+            WinditWebKit.WkwpEngine.SetUserAgent(view.ToInt64(), userAgent);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        public static extern int wkwp_view_run_script(IntPtr view, string script,
-            StringBuilder result, int capacity);
+        /// <summary>Runs a JavaScript snippet; the string result is appended
+        /// to <paramref name="result"/>.</summary>
+        public static int wkwp_view_run_script(IntPtr view, string script,
+            StringBuilder result, int capacity)
+        {
+            string value = WinditWebKit.WkwpEngine.RunScript(view.ToInt64(), script);
+            if (result != null && value != null)
+            {
+                result.Length = 0;
+                result.Append(value);
+            }
+            return value == null ? 0 : 1;
+        }
 
         // ---- input ----
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_tap(IntPtr view, int x, int y);
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_double_tap(IntPtr view, int x, int y);
+        public static void wkwp_view_tap(IntPtr view, int x, int y)
+        {
+            WinditWebKit.WkwpEngine.Tap(view.ToInt64(), x, y);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_long_press(IntPtr view, int x, int y);
+        public static void wkwp_view_double_tap(IntPtr view, int x, int y)
+        {
+            WinditWebKit.WkwpEngine.DoubleTap(view.ToInt64(), x, y);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_touch(IntPtr view, int id, int x, int y, int phase);
+        public static void wkwp_view_long_press(IntPtr view, int x, int y)
+        {
+            WinditWebKit.WkwpEngine.LongPress(view.ToInt64(), x, y);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_scroll_gesture(IntPtr view,
-            int x, int y, int dx, int dy, int phase);
+        public static void wkwp_view_touch(IntPtr view, int id, int x, int y, int phase)
+        {
+            WinditWebKit.WkwpEngine.Touch(view.ToInt64(), id, x, y, phase);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_zoom_gesture(IntPtr view,
-            int x, int y, float scale, int phase);
+        public static void wkwp_view_scroll_gesture(IntPtr view,
+            int x, int y, int dx, int dy, int phase)
+        {
+            WinditWebKit.WkwpEngine.ScrollGesture(view.ToInt64(), x, y, dx, dy, phase);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_scroll_by(IntPtr view, int dx, int dy);
+        public static void wkwp_view_zoom_gesture(IntPtr view,
+            int x, int y, float scale, int phase)
+        {
+            WinditWebKit.WkwpEngine.ZoomGesture(view.ToInt64(), x, y, scale, phase);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_key(IntPtr view, int virtualKey);
+        public static void wkwp_view_key(IntPtr view, int virtualKey)
+        {
+            WinditWebKit.WkwpEngine.Key(view.ToInt64(), virtualKey);
+        }
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_blur(IntPtr view);
+        public static void wkwp_view_blur(IntPtr view)
+        {
+            WinditWebKit.WkwpEngine.Blur(view.ToInt64());
+        }
 
         // ---- text editing ----
+
         /// <summary>Sends the text of the on-screen editor to the focused field.</summary>
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        public static extern void wkwp_view_edit_text(IntPtr view, string text,
-            int selectionStart, int selectionEnd, int sequence);
-
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_select_all(IntPtr view);
-
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_view_clear_selection(IntPtr view);
-
-        // ---- file input ----
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        public static extern void wkwp_view_choose_files(IntPtr view, string paths);
-
-        // ---- downloads ----
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        public static extern void wkwp_set_download_directory(string path);
-
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_download_accept(int id);
-
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        public static extern void wkwp_download_cancel(int id);
+        public static void wkwp_view_edit_text(IntPtr view, string text,
+            int selectionStart, int selectionEnd, int sequence)
+        {
+            WinditWebKit.WkwpEngine.EditText(view.ToInt64(), text,
+                selectionStart, selectionEnd, sequence);
+        }
     }
 }

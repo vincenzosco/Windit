@@ -16,7 +16,7 @@
   </Resources>
   <Applications>
     <Application Id="App" Executable="AGHost.exe" EntryPoint="MainPage.xaml">
-      <m3:VisualElements DisplayName="Windit" Square150x150Logo="Assets\SquareTile150x150.png" Square44x44Logo="Assets\Logo.png" Description="Client Windit per Windows Phone 8.1" ForegroundText="light" BackgroundColor="#0A0A0A">
+      <m3:VisualElements DisplayName="Windit" Square150x150Logo="Assets\SquareTile150x150.png" Square44x44Logo="Assets\Logo.png" Description="Windit client for Windows Phone 8.1" ForegroundText="light" BackgroundColor="#0A0A0A">
         <m3:DefaultTile Square71x71Logo="Assets\SquareTile71x71.png">
         </m3:DefaultTile>
         <m3:SplashScreen Image="Assets\SplashScreen.png" />
@@ -35,6 +35,13 @@
       <InProcessServer>
         <Path>AgHostSvcs.dll</Path>
         <ActivatableClass ActivatableClassId="AgHost.BackgroundTask" ThreadingModel="both" />
+      </InProcessServer>
+    </Extension>
+    <!-- WebKit engine bridge: native WinRT component activation -->
+    <Extension Category="windows.activatableClass.inProcessServer">
+      <InProcessServer>
+        <Path>Windit.WebKit.dll</Path>
+        <ActivatableClass ActivatableClassId="WinditWebKit.WkwpEngine" ThreadingModel="both" />
       </InProcessServer>
     </Extension>
   </Extensions>

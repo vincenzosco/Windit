@@ -103,7 +103,7 @@ namespace Windit.Controls
             // profile data goes to the app local folder
             string resources = GetInstallPath();
             string data = GetLocalPath();
-            Wkwp.wkwp_init(resources, data, OnEngineEvent, IntPtr.Zero);
+            Wkwp.wkwp_init(resources, data, OnEngineEvent);
             Wkwp.wkwp_set_memory_limit(120);
             _engineReady = true;
             AppLog.I("net", "webkit_init", "webkit engine started, resources=" + resources);
@@ -142,14 +142,13 @@ namespace Windit.Controls
         /// Engine event sink. It runs on an engine thread, so every event is
         /// marshalled to the UI thread before it touches any control.
         /// </summary>
-        private static void OnEngineEvent(IntPtr user, IntPtr view, int ev, int value, IntPtr text)
+        private static void OnEngineEvent(long view, int ev, int value, string message)
         {
             WebKitView self = _active;
             if (self == null)
             {
                 return;
             }
-            string message = text != IntPtr.Zero ? Marshal.PtrToStringUni(text) : null;
             self.Dispatcher.BeginInvoke(new Action(() => self.HandleEvent(ev, value, message)));
         }
 

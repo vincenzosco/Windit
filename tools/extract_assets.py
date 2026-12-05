@@ -909,32 +909,32 @@ def main():
 
     # ---- report ----------------------------------------------------------
     report = []
-    report.append("# Reddit 2026.48.1 - estrazione asset\n")
-    report.append("Sorgente: `base.apk` (split apks) decodificato con apktool 2.9.3.\n")
-    report.append("## Temi trovati (%d)\n" % len(themes))
-    report.append("| Tema | Canvas | Primary | Upvote | Downvote | Tone1 (testo) |")
+    report.append("# Reddit 2026.48.1 - asset extraction\n")
+    report.append("Source: `base.apk` (split APKs) decoded with apktool 2.9.3.\n")
+    report.append("## Themes found (%d)\n" % len(themes))
+    report.append("| Theme | Canvas | Primary | Upvote | Downvote | Tone1 (text) |")
     report.append("|---|---|---|---|---|---|")
     for group, tokens in themes.items():
         report.append("| %s | %s | %s | %s | %s | %s |" % (
             group, tokens.get("canvas", "-"), tokens.get("primary", "-"),
             tokens.get("upvote", "-"), tokens.get("downvote", "-"), tokens.get("tone1", "-")))
-    report.append("\nOgni tema ha 26 token (canvas, tone1-8, primary, secondary, upvote, downvote, "
+    report.append("\nEach theme has 26 tokens (canvas, tone1-8, primary, secondary, upvote, downvote, "
                   "positive, negative, caution, danger, moderator, live, coins, self, highlight, nsfw, "
-                  "online, offline, admin) -> `Themes/Theme_<nome>.xaml`.\n")
-    report.append("## Font (%d)\n" % len(fonts))
+                  "online, offline, admin) -> `Themes/Theme_<name>.xaml`.\n")
+    report.append("## Fonts (%d)\n" % len(fonts))
     for f in fonts:
-        report.append("- `%s` - famiglia **%s** (%s), %d byte" % (f["file"], f["family"], f["subfamily"], f["bytes"]))
-    report.append("\n## Icone vettoriali\n")
-    report.append("- %d VectorDrawable analizzati (%d con comandi ad arco convertiti in Bezier cubiche)" % (
+        report.append("- `%s` - family **%s** (%s), %d bytes" % (f["file"], f["family"], f["subfamily"], f["bytes"]))
+    report.append("\n## Vector icons\n")
+    report.append("- %d VectorDrawables analyzed (%d with arc commands converted to cubic Béziers)" % (
         stats["vectors"], stats.get("arcs_converted", 0)))
-    report.append("- `icons/geometry.json`: tutti i path in formato portabile")
-    report.append("- `icons/xaml/*.xaml`: snippet XAML per icona (colori esatti)")
-    report.append("- `icons/RedditIcons_All.xaml`: dizionario completo; `Themes/RedditIcons.xaml` contiene le %d icone usate dall'app" % len(CURATED_ICONS))
-    report.append("\n## Immagini raster\n")
-    report.append("- %d immagini convertite in PNG (webp -> png) sotto `images/`" % count)
-    report.append("- asset del progetto WP: `Assets/ApplicationIcon.png` (100x100), "
+    report.append("- `icons/geometry.json`: all paths in portable format")
+    report.append("- `icons/xaml/*.xaml`: XAML snippet per icon (exact colours)")
+    report.append("- `icons/RedditIcons_All.xaml`: complete dictionary; `Themes/RedditIcons.xaml` contains the %d icons used by the app" % len(CURATED_ICONS))
+    report.append("\n## Raster images\n")
+    report.append("- %d images converted to PNG (webp -> png) under `images/`" % count)
+    report.append("- WP project assets: `Assets/ApplicationIcon.png` (100x100), "
                   "`Assets/Tiles/FlipCycleTile*.png` (159/336/691), `Background.png` (480x800)")
-    report.append("\n## Tipografia\n")
+    report.append("\n## Typography\n")
     for k in sorted(typo):
         report.append("- %s = %s" % (k, typo[k]))
     write_text(os.path.join(out, "EXTRACTION_REPORT.md"), "\n".join(report) + "\n")

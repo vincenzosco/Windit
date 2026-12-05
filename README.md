@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="README.it.md">Italiano</a> · <strong>English</strong> · <a href="README.pl.md">Polski</a>
+  <strong>English</strong> · <a href="README.it.md">Italiano</a> · <a href="README.pl.md">Polski</a>
 </p>
 
 <p align="center">
@@ -67,8 +67,10 @@ your own client id.
 
 ## Install
 
-You need Windows, Visual Studio 2015 (or MSBuild 14.0) and the Windows Phone
-8.1 SDK. Full commands and requirements: [docs/BUILD.md](docs/BUILD.md).
+You need Windows, Visual Studio 2013 (or MSBuild 12.0) and the Windows Phone
+8.1 SDK: the WebKit bridge (`Windit.WebKit`) uses the `v120_wp81` phone
+ toolset, which MSBuild 14 does not include. Full commands and requirements:
+ [docs/BUILD.md](docs/BUILD.md).
 
 **Build**: paste this into PowerShell, from the repo root.
 

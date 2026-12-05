@@ -1,97 +1,101 @@
-# Funzionalità e design
+# Features and design
 
-## Pagine (10) — pattern Windows Phone Silverlight
+## Pages (10) — Windows Phone Silverlight patterns
 
-| Pagina | File | Controlli nativi usati |
+| Page | File | Native controls used |
 |---|---|---|
-| Home (hub) | `MainPage.xaml` | **Pivot** (home / popular / cerca / profilo), ApplicationBar, SystemTray |
-| Post + commenti | `PostPage.xaml` | WebBrowser-free, lista commenti ad albero, ApplicationBar (vote/save/share) |
-| Subreddit | `SubredditPage.xaml` | feed + info + subscribe, ApplicationBar |
-| Comunità | `CommunitiesPage.xaml` | lista subreddit abbonati |
-| Utente | `UserPage.xaml` | profilo + storico post/commenti |
-| Compose | `ComposePage.xaml` | submit link/testo (TextBox nativi) |
-| Impostazioni | `SettingsPage.xaml` | ListBox + ToggleSwitch-like, scelta tema |
-| Log | `LogViewerPage.xaml` | lista + filtri + ApplicationBar (esporta/riepilogo/elimina) |
-| Login OAuth | `LoginPage.xaml` | **WebBrowser** nativo + Navigated interception |
-| Browser esterno | `WebPage.xaml` | **WebBrowser** nativo + WebBrowserTask |
+| Home (hub) | `MainPage.xaml` | **Pivot** (home / popular / search / profile), ApplicationBar, SystemTray |
+| Post + comments | `PostPage.xaml` | no WebBrowser, threaded comment list, ApplicationBar (vote/save/share) |
+| Community | `SubwinditPage.xaml` | feed + info + subscribe, ApplicationBar |
+| Communities | `CommunitiesPage.xaml` | list of subscribed communities |
+| User | `UserPage.xaml` | profile + post/comment history |
+| Compose | `ComposePage.xaml` | link/text submit (native TextBoxes) |
+| Settings | `SettingsPage.xaml` | ListBox + ToggleSwitch-like, theme picker |
+| Log | `LogViewerPage.xaml` | list + filters + ApplicationBar (export/summary/delete) |
+| Login | `LoginPage.xaml` | native **WebKit** web view + password form |
+| External browser | `WebPage.xaml` | native **WebBrowser** + WebBrowserTask |
 
-## Elementi di design Silverlight nativi usati
+## Native Silverlight design elements used
 
-- `PhoneApplicationPage` + `Pivot` + `ApplicationBar` (icone 62×62 bianche,
-  convenzione `appbar_*.png` di Windows Phone);
-- `SystemTray` nativa con **ProgressIndicator** per i caricamenti
-  (`Util/NativeChrome.cs`), colori sincronizzati col tema attivo;
-- **ShellTile / StandardTileData** (`Util/LiveTile.cs`): live tile Flip con
-  conteggio nuovi post;
-- `WebBrowser`, `WebBrowserTask`, `EmailComposeTask`, `ShareMediaTask` — i
-  task chooser nativi del telefono;
-- navigazione `NavigationService.Navigate` + query string per parametri;
-- stato di voto con `INotifyPropertyChanged` sui modelli (binding MVVM-lite);
-- tipografia e spaziature dal design estratto dell'APK (`Themes/Typography.xaml`)
-  con scala applicata via converter (`FontScaleConverter`).
+- `PhoneApplicationPage` + `Pivot` + `ApplicationBar` (white 62×62 icons,
+  the Windows Phone `appbar_*.png` convention);
+- native `SystemTray` with a **ProgressIndicator** for loading
+  (`Util/NativeChrome.cs`), colours synced with the active theme;
+- **ShellTile / StandardTileData** (`Util/LiveTile.cs`): Flip live tile with
+  the new-post count;
+- `WebBrowser`, `WebBrowserTask`, `EmailComposeTask`, `ShareMediaTask` — the
+  phone's native task choosers;
+- `NavigationService.Navigate` navigation + query strings for parameters;
+- vote state with `INotifyPropertyChanged` on the models (light MVVM binding);
+- typography and spacing from the design extracted from the APK
+  (`Themes/Typography.xaml`) with scale applied through a converter
+  (`FontScaleConverter`).
 
-## Sistema temi (7 temi dall'APK Android)
+## Theme system (7 themes from the Android app)
 
-`Themes/Theme_<nome>.xaml` + `ThemeManager` con swap a runtime della
-ResourceDictionary:
+`Themes/Theme_<name>.xaml` + `ThemeManager` with runtime ResourceDictionary
+swapping:
 
-- **alienblue** (default, chiaro), **night**, **midnight** (scuri),
-  **mint**, **pony**, **trees** (chiari colorati), **anonymousbrowsing** (scuro);
-- 26 token per tema: `Canvas`, `Tone1-8`, `Primary`, `Secondary`, `Upvote`,
+- **alienblue** (default, light), **night**, **midnight** (dark),
+  **mint**, **pony**, **trees** (light, colourful), **anonymousbrowsing**
+  (dark);
+- 26 tokens per theme: `Canvas`, `Tone1-8`, `Primary`, `Secondary`, `Upvote`,
   `Downvote`, `Positive`, `Negative`, `Caution`, `Danger`, `Moderator`, `Live`,
   `Coins`, `Self`, `Highlight`, `Nsfw`, `Online`, `Offline`, `Admin`;
-- i brush sono usati da tutte le pagine (`{StaticResource CanvasBrush}` ecc.),
-  quindi il cambio tema è immediato anche a runtime (Impostazioni → Tema).
+- every page uses the brushes (`{StaticResource CanvasBrush}` etc.), so theme
+  changes apply immediately, even at runtime (Settings → Theme).
 
-## Tipografia estratta
+## Extracted typography
 
-`Themes/Typography.xaml`: Display/Large/Title/Headline/Body/Caption/Micro con
-pesi Regular/SemiBold/Bold/ExtraBold del **Reddit Sans** estratto da
-`res/font/` dell'APK + **Roboto**; font inclusi come `Content` del progetto e
-referenziati via `FontFamily="/Assets/Fonts/…#Reddit Sans"`.
+`Themes/Typography.xaml`: Display/Large/Title/Headline/Body/Caption/Micro with
+the Regular/SemiBold/Bold/ExtraBold weights of the **Reddit Sans** extracted
+from the APK's `res/font/` + **Roboto**; fonts included as project `Content`
+and referenced with `FontFamily="/Assets/Fonts/…#Reddit Sans"`.
 
-## Icone
+## Icons
 
-762 icone vettoriali estratte da `res/drawable` (Android VectorDrawable) e
-convertite in geometrie XAML (`System.Windows.Media.PathGeometry`, archi SVG
-→ cubiche di Bézier): `extracted/icons/*.png` (anteprime),
-`extracted/geometry.json` + `Windit/Themes/Icons/*.xaml`
-(ResourceDictionary `Path` riusabili). 40 icone verificate pixel-perfect
-contro le sorgenti Android (`tools/verify_paths.py`, diff 0.0000%).
-12 icone ApplicationBar generate come PNG 62×62 (convenzione WP).
+762 vector icons extracted from `res/drawable` (Android VectorDrawable) and
+converted to XAML geometry (`System.Windows.Media.PathGeometry`, SVG arcs →
+cubic Béziers): `extracted/icons/*.png` (previews),
+`extracted/geometry.json` + `Windit/Themes/Icons/*.xaml` (reusable `Path`
+ResourceDictionaries). 40 icons verified pixel-perfect against the Android
+sources (`tools/verify_paths.py`, diff 0.0000%). 12 ApplicationBar icons
+generated as 62×62 PNGs (the WP convention).
 
-## API Reddit usate (`Net/RedditApi.cs`)
+## Reddit APIs used (`Net/WinditApi.cs`)
 
-- feed: `/best`, `/r/<sub>/hot|new|top|rising`, `/r/all`, con `after` per le
-  pagine successive e filtro `t=hour|day|week|month|year|all`;
-- post + commenti: `/comments/<id36>.json` (albero risposte ricorsivo);
-- cerca: `/search/subreddits`, `/search`, `/user/<name>/about|submitted|comments`;
-- azioni: `/api/vote`, `/api/save`, `/api/subscribe`, `/api/compose`,
+- feeds: `/best`, `/r/<sub>/hot|new|top|rising`, `/r/all`, with `after` for
+  paging and the `t=hour|day|week|month|year|all` filter;
+- post + comments: `/comments/<id36>.json` (recursive reply tree);
+- search: `/search/subreddits`, `/search`, `/user/<name>/about|submitted|comments`;
+- actions: `/api/vote`, `/api/save`, `/api/subscribe`, `/api/compose`,
   `/api/comment`;
-- OAuth: `https://www.reddit.com/api/v1/access_token` con grant
-  `installed_client` (anonimo) e `authorization_code` (login), refresh token,
-  User-Agent obbligatorio, header `X-Reddit-Beta` non necessari.
+- OAuth: `https://www.reddit.com/api/v1/access_token` with the
+  `installed_client` grant (anonymous) and `authorization_code` (login),
+  refresh token, mandatory User-Agent, no `X-Reddit-Beta` headers.
 
 ## Logging
 
-Ogni azione dell'utente, chiamata di rete, navigazione, cache hit/miss,
-errore non gestito e cambio tema viene tracciato in JSONL nell'Isolated
-Storage — vedi `docs/LOGGING.md` per schema e lettura.
-## API native Windows Phone 8.1 Silverlight utilizzate
+Every user action, network call, navigation, cache hit/miss, unhandled error
+and theme change is traced as JSONL in Isolated Storage — see
+`docs/LOGGING.md` for the schema and how to read it.
 
-- **Chrome nativo**: `PhoneApplicationPage`, `ApplicationBar` (iconbutton
-  76×76 bianche + menu), `SystemTray` + `ProgressIndicator`, `Pivot`
-- **Navigazione**: `NavigationService`, `NavigationContext.QueryString`,
-  override `OnNavigatedTo/From`, gestione Back hardware
+## Native Windows Phone 8.1 Silverlight APIs used
+
+- **Native chrome**: `PhoneApplicationPage`, `ApplicationBar` (white 76×76
+  icon buttons + menu), `SystemTray` + `ProgressIndicator`, `Pivot`
+- **Navigation**: `NavigationService`, `NavigationContext.QueryString`,
+  `OnNavigatedTo/From` overrides, hardware Back handling
 - **Lifecycle**: `PhoneApplicationService` (Launching/Activated/Deactivated/
-  Closing), **tombstoning** con `PhoneApplicationService.State` (indice pivot
-  + testo ricerca salvati/ripristinati), Fast App Resume (`ActivationPolicy`)
-- **Tiles e notifiche**: `ShellTile`/`StandardTileData` (live tile front
-  page), `ShellToast` (nuovi post nel feed rispetto alla visita precedente)
-- **Task nativi**: `WebBrowserTask`, `EmailComposeTask`, `SmsComposeTask`,
+  Closing), **tombstoning** with `PhoneApplicationService.State` (pivot index +
+  search text saved/restored), Fast App Resume (`ActivationPolicy`)
+- **Tiles and notifications**: `ShellTile`/`StandardTileData` (front-page live
+  tile), `ShellToast` (new posts in the feed since the last visit)
+- **Native tasks**: `WebBrowserTask`, `EmailComposeTask`, `SmsComposeTask`,
   `ShareLinkTask`, `ShareStatusTask`, `MarketplaceReviewTask`
-- **Media**: `MediaLibrary.SavePicture` (export registri in foto)
-- **Rete**: `HttpWebRequest`, `DeviceNetworkInformation.NetworkAvailabilityChanged`,
-  guardia `NetworkInterface.GetIsNetworkAvailable()`
-- **UX nativa**: `InputScope` (Search/Url sulle TextBox), `VibrateController`
-  (feedback al voto), `IsolatedStorageSettings`, `MessageBox`
+- **Media**: `MediaLibrary.SavePicture` (export logs to the photo roll)
+- **Networking**: `HttpWebRequest`,
+  `DeviceNetworkInformation.NetworkAvailabilityChanged`, the
+  `NetworkInterface.GetIsNetworkAvailable()` guard
+- **Native UX**: `InputScope` (Search/Url on TextBoxes), `VibrateController`
+  (vote feedback), `IsolatedStorageSettings`, `MessageBox`

@@ -329,6 +329,22 @@
   <ItemGroup>
     <Reference Include="Microsoft.Xna.Framework.MediaLibraryExtensions" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- WebKit engine bridge: native WinRT component (C++/CX, ARM). The
+         Silverlight runtime cannot P/Invoke native DLLs, so all engine calls
+         go through this component. -->
+    <Reference Include="WinditWebKit">
+      <HintPath>..\Windit.WebKit\bin\ARM\$(Configuration)\WinditWebKit.winmd</HintPath>
+      <IsWinMDFile>true</IsWinMDFile>
+      <Private>false</Private>
+    </Reference>
+    <Content Include="..\Windit.WebKit\bin\ARM\$(Configuration)\Windit.WebKit.dll">
+      <Link>Windit.WebKit.dll</Link>
+    </Content>
+    <Content Include="..\Windit.WebKit\bin\ARM\$(Configuration)\WinditWebKit.winmd">
+      <Link>WinditWebKit.winmd</Link>
+    </Content>
+  </ItemGroup>
   <Import Project="$(MSBuildExtensionsPath)\Microsoft\$(TargetFrameworkIdentifier)\$(TargetFrameworkVersion)\Microsoft.$(TargetFrameworkIdentifier).$(TargetFrameworkVersion).Overrides.targets" />
   <Import Project="$(MSBuildExtensionsPath)\Microsoft\$(TargetFrameworkIdentifier)\$(TargetFrameworkVersion)\Microsoft.$(TargetFrameworkIdentifier).CSharp.targets" />
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it.

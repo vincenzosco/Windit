@@ -1,27 +1,28 @@
-# Logging — schema e lettura dei log
+# Logging — schema and how to read the logs
 
-## Dove scrive l'app
+## Where the app writes
 
-L'app scrive log **JSONL** (un oggetto JSON per riga) nell'Isolated Storage
-del telefono, cartella `logs/`:
+The app writes **JSONL** logs (one JSON object per line) into the phone's
+Isolated Storage, at the store root (WP Silverlight rejects path separators,
+ so no sub-folder):
 
 ```
-{IsolatedStorage}/logs/20260101_120000_a1b2c3d4.jsonl   (sessione corrente)
-{IsolatedStorage}/logs/20251231_090000_9f8e7d6c.jsonl   (sessioni precedenti)
+{IsolatedStorage}/log_20260101_120000_a1b2c3d4.jsonl      (current session)
+{IsolatedStorage}/log_20251231_090000_9f8e7d6c.jsonl      (previous sessions)
 ```
 
-Politica (`Logging/AppLog.cs`):
+Policy (`Logging/AppLog.cs`):
 
-- un file per sessione, nome = `yyyyMMdd_HHmmss_<sessionid>.jsonl`;
-- **rotazione** a 256 KB: superata la soglia il file viene chiuso e ne parte
-  uno nuovo nella stessa sessione;
-- **potatura** a 4 MB totali: i file più vecchi vengono eliminati;
-- buffer in memoria con flush ogni 25 righe o 2 secondi, e flush esplicito su
-  `App.Closing`/`Deactivated`;
-- eventi `app/session_start` e `app/session_end` (con motivo) delimitano ogni
-  sessione.
+- one file per session, named `log_yyyyMMdd_HHmmss_<sessionid>[_pN].jsonl`;
+- **rotation** at 256 KB: past the threshold the file is closed and a new one
+  starts (`_pN` suffix) in the same session;
+- **pruning** at 4 MB total: the oldest files are deleted;
+- every entry is written with a short open/append/close cycle, so the log is
+  always on disk and can be pulled with ISETool while the app runs;
+- `app/session_start` and `app/session_end` (with the reason) events delimit
+  every session.
 
-## Formato riga
+## Line format
 
 ```json
 {"ts":"2026-01-01T12:00:00.0000000Z","lvl":"Info","cat":"net","ev":"http_response",
@@ -30,23 +31,23 @@ Politica (`Logging/AppLog.cs`):
          "status":200,"ms":312,"bytes":48211}}
 ```
 
-| Campo | Tipo | Significato |
+| Field | Type | Meaning |
 |---|---|---|
-| `ts` | stringa ISO-8601 UTC | timestamp |
-| `lvl` | `Verbose/Debug/Info/Warn/Error/Critical` | livello |
-| `cat` | stringa | categoria: `app`, `nav`, `net`, `auth`, `ui`, `cache`, `tile`, `err` |
-| `ev` | stringa | nome evento (snake_case) |
-| `msg` | stringa | messaggio leggibile |
-| `sid` | stringa | id sessione |
-| `seq` | int | progressivo monotono per sessione |
-| `data` | oggetto | payload strutturato (opzionale) |
+| `ts` | ISO-8601 UTC string | timestamp |
+| `lvl` | `Verbose/Debug/Info/Warn/Error/Critical` | level |
+| `cat` | string | category: `app`, `nav`, `net`, `auth`, `ui`, `cache`, `tile`, `err` |
+| `ev` | string | event name (snake_case) |
+| `msg` | string | human-readable message |
+| `sid` | string | session id |
+| `seq` | int | monotonic counter per session |
+| `data` | object | structured payload (optional) |
 
-Eventi principali emessi: `session_start/end`, `navigate`, `http_request`,
+Main events emitted: `session_start/end`, `navigate`, `http_request`,
 `http_response`, `http_error`, `auth_token_acquired`, `auth_failed`,
 `vote`, `save`, `subscribe`, `submit`, `feed_loaded`, `comments_loaded`,
 `cache_hit/miss`, `live_tile_updated`, `theme_changed`, `unhandled_exception`.
 
-## API nell'app
+## API in the app
 
 ```csharp
 AppLog.I("nav", "navigate", "PostPage");
@@ -54,50 +55,55 @@ AppLog.Write(LogLevel.Debug, "net", "http_request", "GET /r/csharp/hot.json",
              AppLog.NewData("url", url));
 AppLog.LogNavigation("PostPage", uri);        // helper
 AppLog.LogNetwork("GET", url, 200, bytes, ms); // helper
-AppLog.LogException("ui", ex);                 // helper con stack trace
+AppLog.LogException("ui", ex);                 // helper with stack trace
 ```
 
-## Lettura dei log — 3 modi
+## Reading the logs — 3 ways
 
-### 1. Log Reader desktop (WPF) — incluso nel progetto
+### 1. Desktop Log Reader (WPF) — included in the project
 
 `Windit.LogReader\bin\Release\Windit.LogReader.exe`
 
-- **Apri cartella log**: apre una cartella esportata (vedi sotto) e carica
-  tutti i `*.jsonl`/`*.log`;
-- filtri per livello (Verbose→Critical), ricerca testo libera su messaggio,
-  evento, categoria e dati;
-- pannello dettagli con payload `data` e riga originale;
-- **Esporta CSV** per analisi;
-- gestione tolerante: le righe corrotte sono mostrate come categoria `raw`
-  invece di essere scartate.
+- **Open log folder**: opens an exported folder (see below) and loads all
+  `*.jsonl`/`*.log` files;
+- filters by level (Verbose→Critical) and free-text search over message,
+  event, category and data;
+- detail panel with the `data` payload and the original line;
+- **Export CSV** for analysis;
+- tolerant parsing: corrupted lines are shown as the `raw` category instead of
+  being dropped.
 
-### 2. ISETool (estrazione diretta dall'Isolated Storage)
+### 2. ISETool (direct extraction from Isolated Storage)
 
-`isetool.exe` sta in `C:\Program Files (x86)\Microsoft SDKs\Windows Phone\v8.1\Tools\`
+`ISETool.exe` lives in
+`C:\Program Files (x86)\Microsoft SDKs\Windows Phone\v8.1\Tools\IsolatedStorageExplorerTool\`
 
 ```powershell
-# telefono in tethering/USB con Windows Phone Power Tools o SDK 8.1
-& isetool.exe ts xd 7C9E2A41-5D3B-4E7F-9A26-8B41C5D0E7A3 "C:\Temp\wp81_extract"
-# i log sono in ...\IsolatedStore\logs\
+# phone connected via USB, unlocked (developer device)
+& ISETool.exe ts de {product-id-guid} "C:\Temp\wp81_extract"
+# the logs are in ...\IsolatedStore\log_*.jsonl
 ```
 
-### 3. Esportazione dal telefono (nessun cavo SDK)
+Do not pull into a folder that is synced or scanned (for example
+`AppData\Local\Temp`): those tools lock the files and ISETool fails with
+"the file is being used by another process".
 
-Pagina **Impostazioni → Log** dell'app (`Views/LogViewerPage`):
+### 3. Export from the phone (no SDK cable)
 
-- mostra gli ultimi 200 eventi in locale, con filtri per livello e testo;
-- **esporta** (barra delle applicazioni): salva il file di log in
-  `Pictures\SavedPictures` tramite `MediaLibrary` (API XNA nativa
-  `Microsoft.Xna.Framework.MediaLibraryExtensions`) — leggibile via
-  Zune/Esplora risorse senza ISETool;
-- **riepilogo email** (menu): invia via `EmailComposeTask` un riepilogo con
-  conteggi errori/warning della sessione selezionata;
-- **elimina**: cancella il file di log selezionato.
+The app's **Settings → Log** page (`Views/LogViewerPage`):
 
-## Log reader: nota sul parsing
+- shows the last 200 events locally, with level and text filters;
+- **export** (app bar): saves the log file to `Pictures\SavedPictures` through
+  `MediaLibrary` (the native XNA API
+  `Microsoft.Xna.Framework.MediaLibraryExtensions`) — readable via
+  Zune/File Explorer without ISETool;
+- **email summary** (menu): sends a summary with the error/warning counts of
+  the selected session via `EmailComposeTask`;
+- **delete**: removes the selected log file.
 
-`LogReader/LogParser.cs` condivide `MiniJson.cs` con l'app telefono
-(compile-linked): stesso parser, nessuna dipendenza esterna. Il timestamp è
-parsing robusto via `DateTimeStyles.RoundtripKind`; i campi mancanti hanno
-fallback; le righe non-JSON finiscono in `RawLine` con categoria `raw`.
+## Log reader: parsing notes
+
+`LogReader/LogParser.cs` shares `MiniJson.cs` with the phone app
+(compile-linked): same parser, no external dependencies. Timestamps use
+robust `DateTimeStyles.RoundtripKind` parsing; missing fields have fallbacks;
+non-JSON lines land in `RawLine` with the `raw` category.
