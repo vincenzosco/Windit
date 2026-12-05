@@ -283,7 +283,10 @@ namespace Windit.Logging
                     writer.WriteLine(line);
                 }
             }
-            _bytesWritten += line.Length + 2;
+            // count UTF-8 bytes like the writer does: non-ASCII text takes
+            // 2-3 bytes per char, so char counts understate the real file size
+            // and the rotation threshold would be missed
+            _bytesWritten += System.Text.Encoding.UTF8.GetByteCount(line) + 2;
             if (_bytesWritten >= MaxFileBytes)
             {
                 RotateIfTooLarge();
