@@ -227,6 +227,14 @@ namespace Windit.Views
 
         private void EmailSummary_Click(object sender, EventArgs e)
         {
+            // Same empty-selection guard as Export_Click / Delete_Click: without
+            // it ReadEntries(null) either fails silently or a zero-count summary
+            // for a nonexistent file is emailed.
+            if (string.IsNullOrEmpty(_selectedFile))
+            {
+                MessageBox.Show(Windit.Util.L10n.T("str_select_log"), "Log", MessageBoxButton.OK);
+                return;
+            }
             try
             {
                 List<LogEntry> entries = LogStore.ReadEntries(_selectedFile, 200);
@@ -248,6 +256,9 @@ namespace Windit.Views
             catch (Exception ex)
             {
                 AppLog.LogException("logs", "export", ex);
+                // Give the same failure feedback as Export_Click instead of
+                // leaving the button silently dead.
+                MessageBox.Show(Windit.Util.L10n.Format("str_export_failed", ex.Message), "Log", MessageBoxButton.OK);
             }
         }
     }
