@@ -40,7 +40,6 @@ T = [
     ("system_browser", "browser di sistema", "system browser", "przeglądarka systemowa"),
     ("search_btn", "cerca", "search", "szukaj"),
     ("client_id_hint", "client id dell'app &quot;installed app&quot; registrata su reddit.com/prefs/apps", "client id of the \"installed app\" registered at reddit.com/prefs/apps", "client id aplikacji „installed app” zarejestrowanej na reddit.com/prefs/apps"),
-    ("post_web_note", "Commenti non disponibili in navigazione anonima: accedi per leggere e scrivere commenti.", "Comments are not available while browsing anonymously: sign in to read and write comments.", "Komentarze są niedostępne podczas anonimowego przeglądania: zaloguj się, aby czytać i pisać komentarze."),
     ("link_url", "collegamento (URL)", "link (URL)", "link (URL)"),
     ("community", "community", "community", "społeczność"),
     ("community_hint", "community (es. askwindit)", "community (e.g. askwindit)", "społeczność (np. askwindit)"),

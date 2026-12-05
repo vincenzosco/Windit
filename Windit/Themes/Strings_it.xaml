@@ -37,7 +37,6 @@ Progetto di studio: non affiliato a Windit Inc.</sys:String>
     <sys:String x:Key="str_system_browser">browser di sistema</sys:String>
     <sys:String x:Key="str_search_btn">cerca</sys:String>
     <sys:String x:Key="str_client_id_hint">client id dell'app &quot;installed app&quot; registrata su reddit.com/prefs/apps</sys:String>
-    <sys:String x:Key="str_post_web_note">Commenti non disponibili in navigazione anonima: accedi per leggere e scrivere commenti.</sys:String>
     <sys:String x:Key="str_link_url">collegamento (URL)</sys:String>
     <sys:String x:Key="str_community">community</sys:String>
     <sys:String x:Key="str_community_hint">community (es. askwindit)</sys:String>

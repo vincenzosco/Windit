@@ -37,7 +37,6 @@ Projekt edukacyjny: niepowiązany z Windit Inc.</sys:String>
     <sys:String x:Key="str_system_browser">przeglądarka systemowa</sys:String>
     <sys:String x:Key="str_search_btn">szukaj</sys:String>
     <sys:String x:Key="str_client_id_hint">client id aplikacji „installed app” zarejestrowanej na reddit.com/prefs/apps</sys:String>
-    <sys:String x:Key="str_post_web_note">Komentarze są niedostępne podczas anonimowego przeglądania: zaloguj się, aby czytać i pisać komentarze.</sys:String>
     <sys:String x:Key="str_link_url">link (URL)</sys:String>
     <sys:String x:Key="str_community">społeczność</sys:String>
     <sys:String x:Key="str_community_hint">społeczność (np. askwindit)</sys:String>
