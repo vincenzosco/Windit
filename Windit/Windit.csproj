@@ -333,15 +333,19 @@
     <!-- WebKit engine bridge: native WinRT component (C++/CX, ARM). The
          Silverlight runtime cannot P/Invoke native DLLs, so all engine calls
          go through this component. -->
+    <!-- Native WebKit bridge (Windit.WebKit C++/CX project). Consumed as prebuilt
+         winmd + dll from Libs so the C# project resolves them in ANY configuration
+         and even when the C++ project cannot be loaded (VS2015 has no WP8.1 C++
+         toolset). The C++ project refreshes Libs via its PostBuildEvent. -->
     <Reference Include="WinditWebKit">
-      <HintPath>..\Windit.WebKit\bin\ARM\$(Configuration)\WinditWebKit.winmd</HintPath>
+      <HintPath>Libs\WinditWebKit.winmd</HintPath>
       <IsWinMDFile>true</IsWinMDFile>
       <Private>false</Private>
     </Reference>
-    <Content Include="..\Windit.WebKit\bin\ARM\$(Configuration)\Windit.WebKit.dll">
+    <Content Include="Libs\Windit.WebKit.dll">
       <Link>Windit.WebKit.dll</Link>
     </Content>
-    <Content Include="..\Windit.WebKit\bin\ARM\$(Configuration)\WinditWebKit.winmd">
+    <Content Include="Libs\WinditWebKit.winmd">
       <Link>WinditWebKit.winmd</Link>
     </Content>
   </ItemGroup>
