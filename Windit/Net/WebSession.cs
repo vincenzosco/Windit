@@ -232,6 +232,101 @@ namespace Windit.Net
             catch (Exception) { }
         }
 
+        /// <summary>Outcome of a JSON call that establishes or uses the
+        /// authenticated web session.</summary>
+        public sealed class AuthResult
+        {
+            public int Status { get; set; }
+            public string Body { get; set; }
+            public bool Success { get; set; }
+        }
+
+        /// <summary>POSTs a JSON body with the session cookies attached and
+        /// keeps every cookie the reply sets: a successful login turns the
+        /// guest session into the user's one. Error replies are returned too
+        /// (reddit reports field level problems in their bodies), so callers
+        /// can explain what went wrong. Never throws.</summary>
+        public static Task<AuthResult> PostAuthAsync(string url, string jsonBody)
+        {
+            var tcs = new TaskCompletionSource<AuthResult>();
+            try
+            {
+                var req = (HttpWebRequest)WebRequest.Create(new Uri(url, UriKind.Absolute));
+                req.Method = "POST";
+                req.UserAgent = BrowserUA;
+                req.CookieContainer = Jar;
+                req.AllowAutoRedirect = true;
+                req.Accept = "application/json";
+                req.ContentType = "application/json";
+                byte[] payload = Encoding.UTF8.GetBytes(jsonBody ?? "");
+                TryHeader(req, "Accept-Language",
+                    System.Globalization.CultureInfo.CurrentUICulture.Name + ",en;q=0.8");
+                req.BeginGetRequestStream(ar =>
+                {
+                    try
+                    {
+                        var open = (HttpWebRequest)ar.AsyncState;
+                        using (Stream stream = open.EndGetRequestStream(ar))
+                        {
+                            stream.Write(payload, 0, payload.Length);
+                        }
+                        open.BeginGetResponse(ar2 =>
+                        {
+                            var result = new AuthResult();
+                            try
+                            {
+                                var pending = (HttpWebRequest)ar2.AsyncState;
+                                using (var resp = (HttpWebResponse)pending.EndGetResponse(ar2))
+                                {
+                                    result.Status = (int)resp.StatusCode;
+                                    result.Success = result.Status >= 200 && result.Status < 300;
+                                    using (var reader = new StreamReader(resp.GetResponseStream()))
+                                    {
+                                        result.Body = reader.ReadToEnd();
+                                    }
+                                }
+                            }
+                            catch (WebException wex)
+                            {
+                                var resp = wex.Response as HttpWebResponse;
+                                if (resp != null)
+                                {
+                                    result.Status = (int)resp.StatusCode;
+                                    try
+                                    {
+                                        using (var reader = new StreamReader(resp.GetResponseStream()))
+                                        {
+                                            result.Body = reader.ReadToEnd();
+                                        }
+                                    }
+                                    catch (Exception) { }
+                                }
+                                else
+                                {
+                                    result.Status = -1;
+                                }
+                            }
+                            catch (Exception)
+                            {
+                                result.Status = -1;
+                            }
+                            SaveCookies();
+                            tcs.SetResult(result);
+                        }, open);
+                    }
+                    catch (Exception ex)
+                    {
+                        tcs.SetException(ex);
+                    }
+                }, req);
+            }
+            catch (Exception ex)
+            {
+                tcs.SetException(ex);
+            }
+            return tcs.Task;
+        }
+
         private static Task<string> RequestAsync(string url, string accept, string body)
         {
             var tcs = new TaskCompletionSource<string>();
