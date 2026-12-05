@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Deployment xmlns="http://schemas.microsoft.com/windowsphone/2014/deployment" AppPlatformVersion="8.1">
   <DefaultLanguage xmlns="" code="it-IT"/>
-  <App xmlns="" ProductID="{1b798ba3-dbdd-4ae5-9c0d-92f67f73a8ff}" Title="Windit" RuntimeType="Silverlight" Version="1.0.0.0" Genre="apps.normal" Author="Windit author" Description="Sample description" SDOptOut="false" BackUpOptOut="false" Publisher="Windit" PublisherID="{1e6fa591-df5c-4cfa-adeb-0daee9b3e0c0}">
+  <App xmlns="" ProductID="{1b798ba3-dbdd-4ae5-9c0d-92f67f73a8ff}" Title="Windit" RuntimeType="Silverlight" Version="1.0.0.0" Genre="apps.normal" Author="Windit author" Description="Client Windit per Windows Phone 8.1 Silverlight - studio e ricerca" SDOptOut="false" BackUpOptOut="false" Publisher="Windit" PublisherID="{1e6fa591-df5c-4cfa-adeb-0daee9b3e0c0}">
     <IconPath IsRelative="true" IsResource="false">Assets\ApplicationIcon.png</IconPath>
     <Capabilities>
       <Capability Name="ID_CAP_NETWORKING"/>
       <Capability Name="ID_CAP_MEDIALIB_AUDIO"/>
       <Capability Name="ID_CAP_MEDIALIB_PLAYBACK"/>
+      <Capability Name="ID_CAP_MEDIALIB_PHOTO"/>
       <Capability Name="ID_CAP_SENSORS"/>
       <Capability Name="ID_CAP_WEBBROWSERCOMPONENT"/>
     </Capabilities>

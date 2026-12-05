@@ -3,7 +3,7 @@
 namespace Windit
 {
     /// <summary>
-    /// Fornisce l'accesso alle risorse stringa.
+    /// Provides access to the localized string resources.
     /// </summary>
     public class LocalizedStrings
     {

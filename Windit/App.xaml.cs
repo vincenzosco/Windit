@@ -1,232 +1,209 @@
-﻿using System;
-using System.Diagnostics;
-using System.Resources;
+using System;
 using System.Windows;
-using System.Windows.Markup;
 using System.Windows.Navigation;
 using Microsoft.Phone.Controls;
 using Microsoft.Phone.Shell;
-using Windit.Resources;
+using Windit.Logging;
+using Windit.Services;
+using Windit.Themes;
 
 namespace Windit
 {
+    /// <summary>
+    /// Application shell. Responsibilities:
+    ///  - open the isolated-storage log session (detailed logging),
+    ///  - apply the saved Windit theme extracted from the Android app,
+    ///  - host the PhoneApplicationFrame (the platform navigates to the
+    ///    NavigationPage declared in WMAppManifest.xml = MainPage.xaml),
+    ///  - log lifecycle and unhandled exceptions.
+    /// </summary>
     public partial class App : Application
     {
-        /// <summary>
-        /// Offre facile accesso al frame radice dell'applicazione Windows Phone.
-        /// </summary>
-        /// <returns>Frame radice dell'applicazione Windows Phone.</returns>
         public static PhoneApplicationFrame RootFrame { get; private set; }
 
-        /// <summary>
-        /// Costruttore dell'oggetto Application.
-        /// </summary>
+        private bool _phoneApplicationInitialized;
+
         public App()
         {
-            // Gestore globale delle eccezioni non rilevate.
+            // The log session is opened BEFORE the XAML is parsed so that any
+            // parse failure in InitializeComponent leaves evidence in the
+            // isolated storage instead of a silent startup crash.
+            AppLog.Open();
             UnhandledException += Application_UnhandledException;
-
-            // Inizializzazione XAML standard
-            InitializeComponent();
-
-            // Inizializzazione specifica del telefono
-            InitializePhoneApplication();
-
-            // inizializzazione della visualizzazione della lingua
-            InitializeLanguage();
-
-            // Visualizza informazioni di profilatura delle immagini durante il debug.
-            if (Debugger.IsAttached)
-            {
-                // Visualizza i contatori della frequenza dei fotogrammi corrente.
-                Application.Current.Host.Settings.EnableFrameRateCounter = true;
-
-                // Visualizza le aree dell'applicazione che vengono ridisegnate in ogni frame.
-                //Application.Current.Host.Settings.EnableRedrawRegions = true;
-
-                // Abilitare la modalità di visualizzazione dell'analisi non di produzione,
-                // che consente di visualizzare le aree di una pagina passate alla GPU con una sovrapposizione colorata.
-                //Application.Current.Host.Settings.EnableCacheVisualization = true;
-
-                // Impedire che lo schermo si spenga mentre si trova nel debugger disabilitando
-                // il rilevamento dell'inattività dell'applicazione.
-                // Attenzione: utilizzare questa opzione solo in modalità di debug. L'applicazione che disabilita il rilevamento dell'inattività dell'utente continuerà ad essere eseguita
-                // e a consumare energia quando l'utente non utilizza il telefono.
-                PhoneApplicationService.Current.UserIdleDetectionMode = IdleDetectionMode.Disabled;
-            }
-
-        }
-
-        // Codice da eseguire quando l'attivazione di un contratto, ad esempio l'apertura o la selezione e il salvataggio di un file, restituisce 
-        // con il file selezionato o altri valori restituiti
-        private void Application_ContractActivated(object sender, Windows.ApplicationModel.Activation.IActivatedEventArgs e)
-        {
-        }
-
-        // Codice da eseguire all'avvio dell'applicazione (ad esempio da Start)
-        // Questo codice non verrà eseguito quando l'applicazione viene riattivata
-        private void Application_Launching(object sender, LaunchingEventArgs e)
-        {
-        }
-
-        // Codice da eseguire quando l'applicazione viene attivata (portata in primo piano)
-        // Questo codice non verrà eseguito al primo avvio dell'applicazione
-        private void Application_Activated(object sender, ActivatedEventArgs e)
-        {
-        }
-
-        // Codice da eseguire quando l'applicazione viene disattivata (inviata in background)
-        // Questo codice non verrà eseguito alla chiusura dell'applicazione
-        private void Application_Deactivated(object sender, DeactivatedEventArgs e)
-        {
-        }
-
-        // Codice da eseguire alla chiusura dell'applicazione (ad esempio se l'utente fa clic su Indietro)
-        // Questo codice non verrà eseguito quando l'applicazione viene disattivata
-        private void Application_Closing(object sender, ClosingEventArgs e)
-        {
-        }
-
-        // Codice da eseguire se un'operazione di navigazione ha esito negativo
-        private void RootFrame_NavigationFailed(object sender, NavigationFailedEventArgs e)
-        {
-            if (Debugger.IsAttached)
-            {
-                // Un'operazione di navigazione ha avuto esito negativo; inserire un'interruzione nel debugger
-                Debugger.Break();
-            }
-        }
-
-        // Codice da eseguire in caso di eccezioni non gestite
-        private void Application_UnhandledException(object sender, ApplicationUnhandledExceptionEventArgs e)
-        {
-            if (Debugger.IsAttached)
-            {
-                // Si è verificata un'eccezione non gestita; inserire un'interruzione nel debugger
-                Debugger.Break();
-            }
-        }
-
-        #region Inizializzazione dell'applicazione Windows Phone
-
-        // Evitare la doppia inizializzazione
-        private bool phoneApplicationInitialized = false;
-
-        // Non aggiungere altro codice a questo metodo
-        private void InitializePhoneApplication()
-        {
-            if (phoneApplicationInitialized)
-                return;
-
-            // Creare il frame ma non impostarlo ancora come RootVisual; in questo modo
-            // la schermata iniziale rimane attiva finché non viene completata la preparazione al rendering dell'applicazione.
-            RootFrame = new PhoneApplicationFrame();
-            RootFrame.Navigated += CompleteInitializePhoneApplication;
-
-            // Gestisce gli errori di navigazione
-            RootFrame.NavigationFailed += RootFrame_NavigationFailed;
-
-            // Gestisce le richieste di reset per cancellare il backstack
-            RootFrame.Navigated += CheckForResetNavigation;
-
-            // Gestire l'attivazione del contratto, ad esempio l'apertura o la selezione e il salvataggio di un file
-            PhoneApplicationService.Current.ContractActivated += Application_ContractActivated;
-
-            // Accertarsi che l'inizializzazione non venga ripetuta
-            phoneApplicationInitialized = true;
-        }
-
-        // Non aggiungere altro codice a questo metodo
-        private void CompleteInitializePhoneApplication(object sender, NavigationEventArgs e)
-        {
-            // Impostare l'elemento visivo radice per consentire il rendering dell'applicazione
-            if (RootVisual != RootFrame)
-                RootVisual = RootFrame;
-
-            // Rimuovere il gestore in quanto non più necessario
-            RootFrame.Navigated -= CompleteInitializePhoneApplication;
-        }
-
-        private void CheckForResetNavigation(object sender, NavigationEventArgs e)
-        {
-            // Se l'applicazione ha ricevuto una navigazione 'reset', occorre controllare
-            // la navigazione successiva per verificare se lo stack della pagina può essere ripristinato
-            if (e.NavigationMode == NavigationMode.Reset)
-                RootFrame.Navigated += ClearBackStackAfterReset;
-        }
-
-        private void ClearBackStackAfterReset(object sender, NavigationEventArgs e)
-        {
-            // Annullare la registrazione dell'evento in modo che non venga chiamato nuovamente
-            RootFrame.Navigated -= ClearBackStackAfterReset;
-
-            // Cancellare solo lo stack per le navigazioni "nuove" (in avanti) e "aggiorna"
-            if (e.NavigationMode != NavigationMode.New && e.NavigationMode != NavigationMode.Refresh)
-                return;
-
-            // Per coerenza della IU, cancellare l'intero stack della pagina
-            while (RootFrame.RemoveBackEntry() != null)
-            {
-                ; // non eseguire alcuna azione
-            }
-        }
-
-        #endregion
-
-        // Inizializzare il carattere dell'applicazione e la direzione flusso come definito nelle stringhe della risorsa localizzata.
-        //
-        // Per assicurare che il carattere dell'applicazione sia allineato con le lingue supportate e che
-        // FlowDirection per ognuna di queste lingue segue la sua direzione classica, ResourceLanguage
-        // e inizializzare ResourceFlowDirection in ogni file RESX affinché corrisponda a questi valori con
-        // impostazioni cultura del file. Ad esempio:
-        //
-        // AppResources.es-ES.resx
-        //    Il valore di ResourceLanguage deve essere "es-ES"
-        //    Il valore di ResourceFlowDirection deve essere "LeftToRight"
-        //
-        // AppResources.ar-SA.resx
-        //     Il valore di ResourceLanguage deve essere "ar-SA"
-        //     Il valore di ResourceFlowDirection deve essere "RightToLeft"
-        //
-        // Per ulteriori informazioni sulla localizzazione delle applicazioni Windows Phone vedere http://go.microsoft.com/fwlink/?LinkId=262072.
-        //
-        private void InitializeLanguage()
-        {
             try
             {
-                // Impostare il carattere affinché corrisponda alla lingua di visualizzazione definita da
-                // Stringa di risorsa ResourceLanguage per ogni lingua supportata.
-                //
-                // Fallback al carattere della lingua neutra se la visualizzazione
-                // lingua del telefono non è supportata.
-                //
-                // Se viene rilevato un errore del compilatore, ResourceLanguage manca da
-                // file di risorse.
-                RootFrame.Language = XmlLanguage.GetLanguage(AppResources.ResourceLanguage);
-
-                // Impostare FlowDirection in tutti gli elementi nel nome radice basato
-                // nella stringa di risorsa ResourceFlowDirection per ogni
-                // lingua supportata.
-                //
-                // Se viene rilevato un errore del compilatore, ResourceFlowDirection manca da
-                // file di risorse.
-                FlowDirection flow = (FlowDirection)Enum.Parse(typeof(FlowDirection), AppResources.ResourceFlowDirection);
-                RootFrame.FlowDirection = flow;
+                InitializeComponent();
             }
-            catch
+            catch (Exception ex)
             {
-                // Se viene rilevata un'eccezione, probabilmente è dovuta a
-                // ResourceLanguage non impostato correttamente su un codice lingua supportato
-                // o ResourceFlowDirection è impostato su un valore diverso da LeftToRight
-                // o RightToLeft.
-
-                if (Debugger.IsAttached)
-                {
-                    Debugger.Break();
-                }
-
+                System.Diagnostics.Debug.WriteLine("[Windit] XAML PARSE FAILED: " + ex);
+                AppLog.LogException("app", "xaml_parse_failed", ex);
+                AppLog.Close("xaml parse failure");
+                try { MessageBox.Show("XAML parse failed:\n" + ex, "Windit", MessageBoxButton.OK); }
+                catch (Exception) { }
                 throw;
             }
+
+            // Language: follow the phone settings automatically (it/en/pl,
+            // fallback en). The UI strings dictionary must be merged before any
+            // page parses its {StaticResource str_*} references.
+            try
+            {
+                string lang = "en";
+                try { lang = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName; }
+                catch (Exception) { }
+                if (lang != "it" && lang != "en" && lang != "pl") { lang = "en"; }
+                Windit.Util.L10n.Language = lang;
+                ResourceDictionary strings = LoadDictionary("Strings_" + lang + ".xaml");
+                Resources.MergedDictionaries.Add(strings);
+                AppLog.I("i18n", "language", "ui language: " + lang +
+                    " (phone: " + System.Globalization.CultureInfo.CurrentUICulture.Name + ")");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("[Windit] I18N LOAD FAILED: " + ex);
+                AppLog.LogException("i18n", "language_failed", ex);
+            }
+
+            // Theme + icon dictionaries are loaded here (not in App.xaml) so a
+            // resource failure is catchable, logged and visible instead of
+            // crashing the app before any diagnostics exist.
+            try
+            {
+                ResourceDictionary theme = LoadDictionary("Theme_alienblue.xaml");
+                ResourceDictionary icons = LoadDictionary("WinditIcons.xaml");
+                Resources.MergedDictionaries.Add(theme);
+                Resources.MergedDictionaries.Add(icons);
+                AppLog.I("app", "theme_bootstrap", "theme + icon dictionaries loaded");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("[Windit] THEME BOOTSTRAP FAILED: " + ex);
+                AppLog.LogException("app", "theme_bootstrap_failed", ex);
+                try { MessageBox.Show("Resource bootstrap failed:\n" + ex, "Windit", MessageBoxButton.OK); }
+                catch (Exception) { }
+            }
+
+            try
+            {
+                SettingsService.ApplyToRuntime();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("[Windit] settings failed: " + ex);
+            }
+            AppLog.I("app", "boot", "application starting");
+
+            ThemeManager.Current = (ThemeManager)Resources["ThemeManager"];
+            ThemeManager.Current.ApplyTheme(SettingsService.Theme);
+            ThemeManager.Current.FontScale = SettingsService.FontScale;
+
+            Startup += InitializePhoneApplication;
+            // native connectivity tracking (DeviceNetworkInformation)
+            Microsoft.Phone.Net.NetworkInformation.DeviceNetworkInformation.NetworkAvailabilityChanged +=
+                (s, ev) => AppLog.I("net", "net_availability", ev.NotificationType.ToString());
+            // Launching/Activated/Deactivated/Closing are wired by the
+            // PhoneApplicationService declared in App.xaml.
+        }
+
+
+        // ------------------------------------------------------------ frame
+
+        /// <summary>Loads a resource dictionary trying both URI forms the phone
+        /// runtime accepts (absolute component URI first, then relative).</summary>
+        private static ResourceDictionary LoadDictionary(string fileName)
+        {
+            Exception last = null;
+            string[] uris = new string[]
+            {
+                "/Windit;component/Themes/" + fileName,
+                "Themes/" + fileName
+            };
+            for (int i = 0; i < uris.Length; i++)
+            {
+                try
+                {
+                    var dictionary = new ResourceDictionary();
+                    Application.LoadComponent(dictionary, new Uri(uris[i], UriKind.Relative));
+                    System.Diagnostics.Debug.WriteLine("[Windit] loaded " + uris[i]);
+                    return dictionary;
+                }
+                catch (Exception ex)
+                {
+                    last = ex;
+                    System.Diagnostics.Debug.WriteLine("[Windit] load failed for " + uris[i] + ": " + ex.Message);
+                }
+            }
+            throw last;
+        }
+
+        private void InitializePhoneApplication(object sender, StartupEventArgs e)
+        {
+            if (_phoneApplicationInitialized)
+            {
+                return;
+            }
+            RootFrame = new PhoneApplicationFrame();
+            RootFrame.NavigationFailed += RootFrame_NavigationFailed;
+            RootVisual = RootFrame;
+            _phoneApplicationInitialized = true;
+            AppLog.I("app", "frame", "phone application frame ready");
+        }
+
+        private void RootFrame_NavigationFailed(object sender, NavigationFailedEventArgs e)
+        {
+            AppLog.E("app", "navigation_failed", e.Uri == null ? "unknown" : e.Uri.ToString());
+            if (e.Exception != null)
+            {
+                AppLog.LogException("app", "navigation_failed", e.Exception);
+            }
+        }
+
+        // ------------------------------------------------------------ lifecycle
+
+        private void Application_Launching(object sender, LaunchingEventArgs e)
+        {
+            AppLog.I("app", "launching", "application launching");
+        }
+
+        private void Application_Activated(object sender, ActivatedEventArgs e)
+        {
+            // warm launch after tombstoning: the log session is re-opened and a
+            // marker records that this instance was restored
+            AppLog.Open();
+            AppLog.I("app", "activated", e.IsApplicationInstancePreserved ? "warm activation" : "cold activation (tombstoned)");
+            if (!e.IsApplicationInstancePreserved)
+            {
+                int keys = Microsoft.Phone.Shell.PhoneApplicationService.Current.State.Count;
+                AppLog.I("app", "tombstone_restore", "tombstoned instance restored, " + keys + " state values preserved");
+            }
+            SettingsService.ApplyToRuntime();
+        }
+
+        private void Application_Deactivated(object sender, DeactivatedEventArgs e)
+        {
+            var state = Microsoft.Phone.Shell.PhoneApplicationService.Current.State;
+            state["windit.deactivated_at"] = DateTime.UtcNow.ToString("o");
+            AppLog.I("app", "deactivated", "application deactivated, state bag saved (" + state.Count + " keys)");
+            AppLog.Close("deactivated");
+        }
+
+        private void Application_Closing(object sender, ClosingEventArgs e)
+        {
+            AppLog.I("app", "closing", "application closing");
+            AppLog.Close("closing");
+        }
+
+        private void Application_UnhandledException(object sender, ApplicationUnhandledExceptionEventArgs e)
+        {
+            AppLog.LogException("app", "unhandled", e.ExceptionObject);
+            AppLog.Close("unhandled exception");
+            if (System.Diagnostics.Debugger.IsAttached)
+            {
+                System.Diagnostics.Debugger.Break();
+            }
+            // keep the app alive for the user; the error is on record in the logs
+            e.Handled = true;
         }
     }
 }

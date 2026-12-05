@@ -240,3 +240,11 @@ ModelManifest.xml
 
 # FAKE - F# Make
 .fake/
+
+# AI agent tooling output (work artifacts, not part of the app)
+.bug-hunter/
+
+# reverse-engineering extraction output: third-party assets kept out of the
+# repository on purpose (only the report is tracked)
+extracted/*
+!extracted/EXTRACTION_REPORT.md

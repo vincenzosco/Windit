@@ -1,0 +1,48 @@
+<phone:PhoneApplicationPage x:Class="Windit.Views.PostPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:phone="clr-namespace:Microsoft.Phone.Controls;assembly=Microsoft.Phone"
+    xmlns:shell="clr-namespace:Microsoft.Phone.Shell;assembly=Microsoft.Phone"
+    xmlns:controls="clr-namespace:Windit.Controls"
+    SupportedOrientations="PortraitOrLandscape" Orientation="Portrait"
+    shell:SystemTray.IsVisible="True"
+    Background="{StaticResource CanvasBrush}">
+
+    <Grid Background="{StaticResource CanvasBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- app identity header, same as the main page -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="12,10,12,0">
+            <controls:SnooLogo Width="30" Height="30" VerticalAlignment="Center" Margin="0,2,0,0" />
+            <TextBlock Text="Windit"
+                       Style="{StaticResource PageTitleStyle}"
+                       FontSize="{Binding FontScale, Source={StaticResource ThemeManager}, Converter={StaticResource FontScaleConverter}, ConverterParameter=30}"
+                       Margin="10,0,0,0" />
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="ContentHost" Margin="12,8,12,16" />
+            </ScrollViewer>
+            <TextBlock x:Name="StatusText" Text="{StaticResource str_loading}"
+                       Style="{StaticResource BodyTextStyle}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Visibility="Collapsed" />
+        </Grid>
+    </Grid>
+
+    <phone:PhoneApplicationPage.ApplicationBar>
+        <shell:ApplicationBar Mode="Default" Opacity="1" IsMenuEnabled="True" IsVisible="True">
+            <shell:ApplicationBarIconButton x:Name="RefreshButton" IconUri="Assets/AppBar/appbar_refresh.png" Text="{StaticResource str_refresh}" Click="Refresh_Click" />
+            <shell:ApplicationBarIconButton x:Name="ShareButton" IconUri="Assets/AppBar/appbar_share.png" Text="{StaticResource str_share}" Click="Share_Click" />
+            <shell:ApplicationBarIconButton x:Name="BrowserButton" IconUri="Assets/AppBar/appbar_browser.png" Text="{StaticResource str_open_in_browser}" Click="Browser_Click" />
+            <shell:ApplicationBar.MenuItems>
+                <shell:ApplicationBarMenuItem Text="{StaticResource str_share_post_text}" Click="ShareText_Click" />
+                <shell:ApplicationBarMenuItem Text="{StaticResource str_share_sms}" Click="ShareSms_Click" />
+            </shell:ApplicationBar.MenuItems>
+        </shell:ApplicationBar>
+    </phone:PhoneApplicationPage.ApplicationBar>
+</phone:PhoneApplicationPage>

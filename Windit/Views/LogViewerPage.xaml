@@ -1,0 +1,59 @@
+<phone:PhoneApplicationPage x:Class="Windit.Views.LogViewerPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:phone="clr-namespace:Microsoft.Phone.Controls;assembly=Microsoft.Phone"
+    xmlns:shell="clr-namespace:Microsoft.Phone.Shell;assembly=Microsoft.Phone"
+    SupportedOrientations="Portrait" Orientation="Portrait"
+    shell:SystemTray.IsVisible="True"
+    Background="{StaticResource CanvasBrush}">
+
+    <Grid Background="{StaticResource CanvasBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="{StaticResource str_logs}"
+                   Style="{StaticResource PageTitleStyle}"
+                   FontSize="{Binding FontScale, Source={StaticResource ThemeManager}, Converter={StaticResource FontScaleConverter}, ConverterParameter=30}"
+                   Margin="12,10,12,0" />
+
+        <Grid Grid.Row="1" Margin="12,4,12,8">
+            <TextBox x:Name="FilterBox" TextChanged="FilterBox_TextChanged"
+                     Background="{StaticResource CardBrush}"
+                     Foreground="{StaticResource ForegroundBrush}"
+                     BorderBrush="{StaticResource DividerBrush}" />
+            <Button Content="{StaticResource str_filter}" HorizontalAlignment="Right" Click="Filter_Click"
+                    BorderThickness="0" Padding="14,2"
+                    Background="{StaticResource PrimaryBrush}" Foreground="{StaticResource CardBrush}" />
+        </Grid>
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="12,0,12,12">
+                <TextBlock Text="{StaticResource str_sessions}" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,4" />
+                <ListBox x:Name="FileList" SelectionChanged="FileList_SelectionChanged"
+                         Background="Transparent" BorderThickness="0"
+                         Foreground="{StaticResource ForegroundBrush}" />
+                <TextBlock Text="{StaticResource str_log_entries}" Style="{StaticResource SectionHeaderStyle}" Margin="0,12,0,4" />
+                <StackPanel x:Name="EntriesHost" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+
+    <phone:PhoneApplicationPage.ApplicationBar>
+        <shell:ApplicationBar Mode="Default" Opacity="1" IsMenuEnabled="True" IsVisible="True">
+            <shell:ApplicationBarIconButton x:Name="RefreshButton" IconUri="Assets/AppBar/appbar_refresh.png" Text="{StaticResource str_refresh}" Click="Refresh_Click" />
+            <shell:ApplicationBarIconButton x:Name="ExportButton" IconUri="Assets/AppBar/appbar_save.png" Text="{StaticResource str_export}" Click="Export_Click" />
+            <shell:ApplicationBarIconButton x:Name="DeleteButton" IconUri="Assets/AppBar/appbar_close.png" Text="{StaticResource str_delete}" Click="Delete_Click" />
+            <shell:ApplicationBar.MenuItems>
+                <shell:ApplicationBarMenuItem Text="{StaticResource str_email_summary}" Click="EmailSummary_Click" />
+                <shell:ApplicationBarMenuItem Text="{StaticResource str_level_all}" Click="LevelAll_Click" />
+                <shell:ApplicationBarMenuItem Text="{StaticResource str_level_info}" Click="LevelInfo_Click" />
+                <shell:ApplicationBarMenuItem Text="{StaticResource str_level_warn}" Click="LevelWarn_Click" />
+                <shell:ApplicationBarMenuItem Text="{StaticResource str_level_error}" Click="LevelError_Click" />
+                <shell:ApplicationBarMenuItem Text="{StaticResource str_export_email}" Click="Export_Click" />
+            </shell:ApplicationBar.MenuItems>
+        </shell:ApplicationBar>
+    </phone:PhoneApplicationPage.ApplicationBar>
+</phone:PhoneApplicationPage>

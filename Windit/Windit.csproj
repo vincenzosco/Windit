@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="14.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
@@ -95,6 +95,57 @@
       <DependentUpon>App.xaml</DependentUpon>
     </Compile>
     <Compile Include="LocalizedStrings.cs" />
+    <Compile Include="Controls\PostCard.xaml.cs">
+      <DependentUpon>PostCard.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\SnooLogo.xaml.cs">
+      <DependentUpon>SnooLogo.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Json\MiniJson.cs" />
+    <Compile Include="Logging\AppLog.cs" />
+    <Compile Include="Models\Models.cs" />
+    <Compile Include="Net\HttpService.cs" />
+    <Compile Include="Net\AuthService.cs" />
+    <Compile Include="Net\WinditApi.cs" />
+    <Compile Include="Net\WebSession.cs" />
+    <Compile Include="Net\WebFeed.cs" />
+    <Compile Include="Net\WkwpNative.cs" />
+    <Compile Include="Controls\WebKitView.cs" />
+    <Compile Include="Services\SettingsService.cs" />
+    <Compile Include="Services\CacheService.cs" />
+    <Compile Include="Themes\ThemeManager.cs" />
+    <Compile Include="Util\Converters.cs" />
+    <Compile Include="Util\MarkdownLite.cs" />
+    <Compile Include="Util\NativeChrome.cs" />
+    <Compile Include="Util\LiveTile.cs" />
+    <Compile Include="Util\L10n.cs" />
+    <Compile Include="Views\CommunitiesPage.xaml.cs">
+      <DependentUpon>CommunitiesPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\ComposePage.xaml.cs">
+      <DependentUpon>ComposePage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\LogViewerPage.xaml.cs">
+      <DependentUpon>LogViewerPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\LoginPage.xaml.cs">
+      <DependentUpon>LoginPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\PostPage.xaml.cs">
+      <DependentUpon>PostPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\SettingsPage.xaml.cs">
+      <DependentUpon>SettingsPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\SubwinditPage.xaml.cs">
+      <DependentUpon>SubwinditPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\UserPage.xaml.cs">
+      <DependentUpon>UserPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\WebPage.xaml.cs">
+      <DependentUpon>WebPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="MainPage.xaml.cs">
       <DependentUpon>MainPage.xaml</DependentUpon>
     </Compile>
@@ -114,6 +165,94 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Controls\PostCard.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\SnooLogo.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\WinditIcons.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\Strings_it.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\Strings_en.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\Strings_pl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\Theme_alienblue.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\Theme_night.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\Theme_midnight.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\Theme_mint.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\Theme_pony.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\Theme_trees.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\Theme_anonymousbrowsing.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\CommunitiesPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\ComposePage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\LogViewerPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\LoginPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\PostPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\SettingsPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\SubwinditPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\UserPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\WebPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
   </ItemGroup>
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest">
@@ -128,6 +267,33 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="Assets\AlignmentGrid.png" />
+    <Content Include="Background.png" />
+    <!-- WebKit engine (MetroSurf project): native DLLs must sit at the XAP
+         root so the loader resolves them; data files are passed to wkwp_init -->
+    <Content Include="wkwp.dll" />
+    <Content Include="webkit.dll" />
+    <Content Include="libEGL.dll" />
+    <Content Include="libGLESv2.dll" />
+    <Content Include="icudt77l.dat" />
+    <Content Include="cacert.pem" />
+    <Content Include="Assets\polyfill.js" />
+    <Content Include="Assets\Fonts\windit_sans_regular.ttf" />
+    <Content Include="Assets\Fonts\windit_sans_bold.ttf" />
+    <Content Include="Assets\Fonts\windit_sans_semi_bold.ttf" />
+    <Content Include="Assets\Fonts\windit_sans_extrabold.ttf" />
+    <Content Include="Assets\Fonts\roboto_regular.ttf" />
+    <Content Include="Assets\AppBar\appbar_add.png" />
+    <Content Include="Assets\AppBar\appbar_browser.png" />
+    <Content Include="Assets\AppBar\appbar_check.png" />
+    <Content Include="Assets\AppBar\appbar_close.png" />
+    <Content Include="Assets\AppBar\appbar_edit.png" />
+    <Content Include="Assets\AppBar\appbar_filter.png" />
+    <Content Include="Assets\AppBar\appbar_refresh.png" />
+    <Content Include="Assets\AppBar\appbar_save.png" />
+    <Content Include="Assets\AppBar\appbar_search.png" />
+    <Content Include="Assets\AppBar\appbar_settings.png" />
+    <Content Include="Assets\AppBar\appbar_share.png" />
+    <Content Include="Assets\AppBar\appbar_sort.png" />
     <Content Include="Assets\ApplicationIcon.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -159,6 +325,9 @@
       <Generator>PublicResXFileCodeGenerator</Generator>
       <LastGenOutput>AppResources.Designer.cs</LastGenOutput>
     </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.Xna.Framework.MediaLibraryExtensions" />
   </ItemGroup>
   <Import Project="$(MSBuildExtensionsPath)\Microsoft\$(TargetFrameworkIdentifier)\$(TargetFrameworkVersion)\Microsoft.$(TargetFrameworkIdentifier).$(TargetFrameworkVersion).Overrides.targets" />
   <Import Project="$(MSBuildExtensionsPath)\Microsoft\$(TargetFrameworkIdentifier)\$(TargetFrameworkVersion)\Microsoft.$(TargetFrameworkIdentifier).CSharp.targets" />
