@@ -155,7 +155,9 @@ for slug, it, en, pl in T:
 
 # ---------------------------------------------------------------- dictionaries
 def xml_escape(s):
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    # Escape only bare '&' so pre-escaped entities (e.g. &quot;) are not double-escaped
+    s = re.sub(r'&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)', '&amp;', s)
+    return s.replace("<", "&lt;").replace(">", "&gt;")
 
 def write_dict(lang_idx, path):
     lines = [
@@ -217,7 +219,7 @@ for dp, _, fs in os.walk(ROOT):
                 return m.group(1) + 'Windit.Util.L10n.T("' + lit2key[val] + '")' + m.group(3)
             return m.group(0)
         # MessageBox.Show("...",   SetStatus(x, "..."),   .Text = "..."
-        t = re.sub(r'(MessageBox\.Show\()"([^"]*)("(?:,\s|\)))', repl_lit, t)
+        t = re.sub(r'(MessageBox\.Show\()"([^"]*)"(,\s|\))', repl_lit, t)
         t = re.sub(r'(SetStatus\([A-Za-z]+, )"([^"]*)"(\))', repl_lit, t)
         t = re.sub(r'(\.Text = )"([^"]*)"()', repl_lit, t)
         # MessageBox caption "Registri"
