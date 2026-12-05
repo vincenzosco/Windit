@@ -40,12 +40,21 @@ def normalize(fig):
     return fig.strip()
 
 txt = open(SRC, encoding="utf-8").read()
+# Explicit checks (not assert): asserts are stripped by `python -O`, which
+# would let a broken source silently overwrite the valid SnooLogo.xaml.
 i = txt.find('<GeometryGroup x:Key="G_icon_snoo_logo">')
+if i < 0:
+    raise ValueError("G_icon_snoo_logo GeometryGroup not found in " + SRC)
 j = txt.find("</GeometryGroup>", i)
+if j < 0:
+    raise ValueError("G_icon_snoo_logo GeometryGroup not closed in " + SRC)
 figs = re.findall(r'Figures="([^"]+)"', txt[i:j])
-assert len(figs) == 18, len(figs)
+if len(figs) != 18:
+    raise ValueError("G_icon_snoo_logo: expected 18 Figures, got %d" % len(figs))
 figs = figs[1:]  # drop clip-path bbox
-assert len(figs) == len(COLORS)
+if not figs or len(figs) != len(COLORS):
+    raise ValueError("G_icon_snoo_logo: expected %d paths after clip drop, got %d"
+                     % (len(COLORS), len(figs)))
 
 paths = []
 for k, (fig, fill) in enumerate(zip(figs, COLORS)):
