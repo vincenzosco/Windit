@@ -31,7 +31,7 @@ from extract_assets import mat_mul
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 
-def render(paths, size=240, viewport=20.0):
+def render(paths, size=240, viewport=20.0, viewport_h=0.0):
     """paths: list of (path_data, fill_rule[, matrix]) rendered as separate
     elements, exactly like Android draws multiple <path> nodes in one vector.
     An optional matrix wraps the element in a transformed <g>, mirroring the
@@ -44,8 +44,9 @@ def render(paths, size=240, viewport=20.0):
             el = ('<g transform="matrix(%g %g %g %g %g %g)">%s</g>'
                   % (item[2][0], item[2][1], item[2][2], item[2][3], item[2][4], item[2][5], el))
         body += el
+    vh = viewport_h or viewport  # second viewBox axis, falls back to width
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %g %g">%s</svg>'
-           % (size, size, viewport, viewport, body))
+           % (size, size, viewport, vh, body))
     drawing = svg2rlg(io.StringIO(svg))
     png = renderPM.drawToString(drawing, fmt="PNG", bg=0xFFFFFF)
     return Image.open(io.BytesIO(png)).convert("L")
@@ -105,6 +106,8 @@ def main():
     ap.add_argument("--sample", type=int, default=25)
     ap.add_argument("--seed", type=int, default=7)
     args = ap.parse_args()
+    if args.sample < 1:
+        ap.error("--sample must be >= 1")
 
     data = json.load(open(args.geometry, encoding="utf-8"))
     icons = data["icons"]
@@ -127,6 +130,12 @@ def main():
     sample = rng.sample(arc_icons, min(args.sample, len(arc_icons)))
     sample += rng.sample(plain_icons, min(args.sample // 3, len(plain_icons)))
 
+    # a run that compares nothing must not report success (empty sample,
+    # wrong --res path or an empty drawable dir)
+    if not sample:
+        print("FAIL: nothing verified (empty sample; check --res and --geometry)", file=sys.stderr)
+        sys.exit(1)
+
     failures = []
     worst = (0.0, None)
     for key in sample:
@@ -138,9 +147,11 @@ def main():
             # extract_assets.py baked into the converted geometry
             orig = collect_originals(root)
             conv = [(p["data"], p.get("fillType", "nonZero")) for p in icons[key]["paths"]]
-            vp = icons[key]["viewport"][0] or 24.0
-            img_a = render(orig, viewport=vp)
-            img_b = render(conv, viewport=vp)
+            vp = icons[key]["viewport"]
+            vp_w = vp[0] or 24.0
+            vp_h = (vp[1] if len(vp) > 1 else 0) or vp_w
+            img_a = render(orig, viewport=vp_w, viewport_h=vp_h)
+            img_b = render(conv, viewport=vp_w, viewport_h=vp_h)
         except Exception as exc:
             failures.append((key, "render error: %s" % exc))
             continue
