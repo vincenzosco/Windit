@@ -6,6 +6,7 @@ using System.Windows.Media;
 using Microsoft.Phone.Controls;
 using Microsoft.Phone.Tasks;
 using Windit.Controls;
+using Windit.Json;
 using Windit.Logging;
 using Windit.Models;
 using Windit.Net;
@@ -26,6 +27,9 @@ namespace Windit.Views
         private Post _post;
         private int _revision;
         private bool _web;
+        // bumped per RenderWebPost run: a continuation superseded by a newer
+        // run must not touch ContentHost any more (re-entrancy guard)
+        private int _webRenderToken;
 
         /// <summary>Post handed over from a web feed (guest browsing); its
         /// details and comments are not available through the JSON API.</summary>
@@ -56,14 +60,110 @@ namespace Windit.Views
                 _revision = ThemeManager.Current.Revision;
                 ContentHost.Children.Clear();
             }
+            if (_web && PendingWebPost == null)
+            {
+                // cold activation after tombstoning: the static hand-off does
+                // not survive, so restore the snapshot saved on Deactivated
+                PendingWebPost = RestoreWebPostSnapshot(_postId);
+            }
+            Microsoft.Phone.Shell.PhoneApplicationService.Current.Deactivated += OnPageDeactivated;
             if (ContentHost.Children.Count == 0)
             {
                 Load();
             }
         }
 
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            Microsoft.Phone.Shell.PhoneApplicationService.Current.Deactivated -= OnPageDeactivated;
+            base.OnNavigatedFrom(e);
+        }
+
+        /// <summary>Saves the web post hand-off as a JSON snapshot in the
+        /// PhoneApplicationService state bag before tombstoning: the static
+        /// PendingWebPost does not survive a cold activation.</summary>
+        private void OnPageDeactivated(object sender, Microsoft.Phone.Shell.DeactivatedEventArgs e)
+        {
+            if (_web && _post != null)
+            {
+                var data = new Dictionary<string, object>();
+                data["id"] = _post.Id;
+                data["fullname"] = _post.FullName;
+                data["sub"] = _post.Subwindit;
+                data["author"] = _post.Author;
+                data["title"] = _post.Title;
+                data["selftext"] = _post.SelfText;
+                data["url"] = _post.Url;
+                data["permalink"] = _post.Permalink;
+                data["isself"] = _post.IsSelf;
+                data["created"] = _post.CreatedUtc;
+                data["comments"] = _post.NumComments;
+                data["image"] = _post.ImageUrl;
+                data["flair"] = _post.FlairText;
+                data["likes"] = _post.Likes;
+                data["score"] = _post.Score;
+                data["saved"] = _post.Saved;
+                Microsoft.Phone.Shell.PhoneApplicationService.Current.State["windit.post.web"] = MiniJson.Serialize(data);
+                AppLog.I("app", "tombstone_save", "web post snapshot saved");
+            }
+        }
+
+        /// <summary>Rebuilds the web post hand-off from the state-bag snapshot
+        /// saved on Deactivated; returns null when there is no snapshot for
+        /// this post (its id must match, the key can hold an older post).</summary>
+        private static Post RestoreWebPostSnapshot(string id)
+        {
+            object raw;
+            if (string.IsNullOrEmpty(id) ||
+                !Microsoft.Phone.Shell.PhoneApplicationService.Current.State.TryGetValue("windit.post.web", out raw))
+            {
+                return null;
+            }
+            string json = raw as string;
+            if (string.IsNullOrEmpty(json))
+            {
+                return null;
+            }
+            try
+            {
+                object parsed = MiniJson.Parse(json);
+                if (id != J.Str(parsed, "id", null))
+                {
+                    return null;
+                }
+                var post = new Post();
+                post.Id = id;
+                post.FullName = J.Str(parsed, "fullname", null);
+                post.Subwindit = J.Str(parsed, "sub", null);
+                post.Author = J.Str(parsed, "author", null);
+                post.Title = J.Str(parsed, "title", null);
+                post.SelfText = J.Str(parsed, "selftext", null);
+                post.Url = J.Str(parsed, "url", null);
+                post.Permalink = J.Str(parsed, "permalink", null);
+                post.IsSelf = J.Bool(parsed, "isself", false);
+                post.CreatedUtc = J.Num(parsed, "created", 0);
+                post.NumComments = J.Int(parsed, "comments", 0);
+                post.ImageUrl = J.Str(parsed, "image", null);
+                post.FlairText = J.Str(parsed, "flair", null);
+                // Likes first: its setter adjusts Score as a side effect
+                post.Likes = J.Int(parsed, "likes", 0);
+                post.Score = J.Num(parsed, "score", 0);
+                post.Saved = J.Bool(parsed, "saved", false);
+                post.IsWebSource = true;
+                return post;
+            }
+            catch (Exception ex)
+            {
+                AppLog.LogException("ui", "post_snapshot", ex);
+                return null;
+            }
+        }
+
         private async void RenderWebPost()
         {
+            // each run takes a token: if a newer refresh starts while this run
+            // is awaiting, the stale continuation must not append anything
+            int token = ++_webRenderToken;
             _post = PendingWebPost;
             ContentHost.Children.Clear();
 
@@ -86,19 +186,17 @@ namespace Windit.Views
             // full post body + comment tree come from the web source
             SetStatus(Windit.Util.L10n.T("str_post_loading"), true);
             WebFeed.WebPostDetail detail = await WebFeed.GetPostDetailAsync(_post.Permalink);
+            if (token != _webRenderToken)
+            {
+                // superseded by a newer run: it owns ContentHost and the
+                // progress indicator now, so abandon this continuation
+                return;
+            }
             SetStatus("");
 
             if (detail == null || (detail.Post == null && detail.Comments.Count == 0))
             {
-                var note = new TextBlock();
-                note.Text = Windit.Util.L10n.T("str_post_web_note");
-                note.TextWrapping = TextWrapping.Wrap;
-                note.Foreground = ThemeManager.Brush("ForegroundBrush", "#FF000000");
-                note.Margin = new Thickness(0, 6, 0, 12);
-                ContentHost.Children.Add(note);
-
-                var login = MakeButton(Windit.Util.L10n.T("str_sign_in"), Login_Click);
-                ContentHost.Children.Add(login);
+                RenderWebNote();
                 return;
             }
 
@@ -120,6 +218,21 @@ namespace Windit.Views
             }
         }
 
+        /// <summary>Web-source fallback UI: the post cannot be served by the
+        /// JSON API, so explain and offer sign-in.</summary>
+        private void RenderWebNote()
+        {
+            var note = new TextBlock();
+            note.Text = Windit.Util.L10n.T("str_post_web_note");
+            note.TextWrapping = TextWrapping.Wrap;
+            note.Foreground = ThemeManager.Brush("ForegroundBrush", "#FF000000");
+            note.Margin = new Thickness(0, 6, 0, 12);
+            ContentHost.Children.Add(note);
+
+            var login = MakeButton(Windit.Util.L10n.T("str_sign_in"), Login_Click);
+            ContentHost.Children.Add(login);
+        }
+
         private void Login_Click(object sender, RoutedEventArgs e)
         {
             NavigationService.Navigate(new Uri("/Views/LoginPage.xaml", UriKind.Relative));
@@ -130,6 +243,15 @@ namespace Windit.Views
             if (_web && PendingWebPost != null)
             {
                 RenderWebPost();
+                return;
+            }
+            if (_web)
+            {
+                // web post hand-off lost (tombstoned before the snapshot could
+                // be saved): the JSON API cannot serve web-source posts, so
+                // show the web note instead of a fetch that can only fail
+                ContentHost.Children.Clear();
+                RenderWebNote();
                 return;
             }
             SetStatus(Windit.Util.L10n.T("str_post_loading"), true);
@@ -202,15 +324,21 @@ namespace Windit.Views
                 row.Children.Add(body);
             }
 
-            Button reply = MakeButton("rispondi", delegate(object s, RoutedEventArgs args)
+            // web-scraped comments can arrive without their thing id: with no
+            // parent id no reply can be posted, so the button is skipped
+            // (Uri.EscapeDataString(null) would throw in the click handler)
+            if (!string.IsNullOrEmpty(comment.FullName))
             {
-                NavigationService.Navigate(new Uri("/Views/ComposePage.xaml?mode=reply&parent=" +
-                                                   Uri.EscapeDataString(comment.FullName), UriKind.Relative));
-            });
-            reply.Padding = new Thickness(10, 2, 10, 2);
-            reply.FontSize = 13;
-            reply.HorizontalAlignment = HorizontalAlignment.Left;
-            row.Children.Add(reply);
+                Button reply = MakeButton("rispondi", delegate(object s, RoutedEventArgs args)
+                {
+                    NavigationService.Navigate(new Uri("/Views/ComposePage.xaml?mode=reply&parent=" +
+                                                       Uri.EscapeDataString(comment.FullName), UriKind.Relative));
+                });
+                reply.Padding = new Thickness(10, 2, 10, 2);
+                reply.FontSize = 13;
+                reply.HorizontalAlignment = HorizontalAlignment.Left;
+                row.Children.Add(reply);
+            }
 
             ContentHost.Children.Add(row);
 
