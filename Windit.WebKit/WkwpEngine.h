@@ -57,6 +57,10 @@ namespace WinditWebKit
         static bool CanGoBack(int64 view);
         static void GoForward(int64 view);
 
+        /// <summary>Runs a JavaScript snippet and returns its string result.
+        /// Results longer than the internal 64K-char buffer are truncated by
+        /// the engine, so truncation and script/engine failure both return
+        /// nullptr instead of a silently corrupted string.</summary>
         static Platform::String^ RunScript(int64 view, Platform::String^ script);
         static void SetUserAgent(int64 view, Platform::String^ userAgent);
 
