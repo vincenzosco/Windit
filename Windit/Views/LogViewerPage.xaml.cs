@@ -48,6 +48,12 @@ namespace Windit.Views
             }
             if (files.Count == 0)
             {
+                // reset state and drop the previous file's entries so the
+                // empty-state message is not appended to stale content (or
+                // duplicated on every refresh)
+                _loading = false;
+                _selectedFile = null;
+                EntriesHost.Children.Clear();
                 EntriesHost.Children.Add(MakeLine("nessun file di registro trovato", "TONE"));
                 return;
             }
