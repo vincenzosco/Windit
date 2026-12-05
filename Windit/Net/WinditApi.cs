@@ -48,7 +48,10 @@ namespace Windit.Net
                 query += "&after=" + Uri.EscapeDataString(after);
             }
 
-            string cacheKey = "feed:" + (subwindit ?? "home") + ":" + sort + ":" + period + ":" + (after ?? "first");
+            // Scope the cache key per account: the home feed is personalized,
+            // so one account's cache must never be served to another account
+            // or to a guest on a shared device.
+            string cacheKey = "feed:" + (AuthService.Username ?? "guest") + ":" + (subwindit ?? "home") + ":" + sort + ":" + period + ":" + (after ?? "first");
             if (string.IsNullOrEmpty(after))
             {
                 string cached = CacheService.TryLoad(cacheKey);
