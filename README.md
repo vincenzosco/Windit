@@ -52,7 +52,6 @@ server: the phone talks to reddit.com directly.
 | 7 themes (alienblue, night, midnight, mint, pony, trees, anonymous) | ✓ | ✓ |
 | Windit Sans / Roboto fonts | ✓ | ✓ |
 | Native live tile (ShellTile) | ✓ | ✓ |
-| Automatic it / en / pl UI | — | ✓ |
 | Detailed file logs (JSONL) | — | ✓ |
 | Desktop log reader | — | ✓ (WPF + ISETool) |
 

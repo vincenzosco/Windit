@@ -12,9 +12,10 @@ namespace Windit.Views
     /// <summary>
     /// Sign-in page. The native form at the top takes username/email and
     /// password; the sign-in itself runs through reddit's real web login flow
-    /// inside the in-app WebKit view (see WebLoginEngine): the real reCAPTCHA
-    /// widget executes there and the form goes to the same endpoint the
-    /// website uses. No OAuth app registration is involved.
+    /// (see WebLoginEngine): a synthetic page in the in-app WebKit view runs
+    /// the real reCAPTCHA widget, and the login form goes to the same endpoint
+    /// the website uses, over the app's own HTTP stack. No OAuth app
+    /// registration is involved.
     ///
     /// The in-page form (second button) lets the user type the credentials
     /// directly in the web view instead of the native form.
@@ -24,6 +25,7 @@ namespace Windit.Views
         private bool _busy;
         private bool _injected;
         private bool _autoSubmit;
+        private bool _crashHandled;
         private DispatcherTimer _poll;
 
         public LoginPage()
@@ -75,6 +77,7 @@ namespace Windit.Views
             }
             _busy = true;
             _injected = false;
+            _crashHandled = false;
             _autoSubmit = username != null;
             LoginButton.IsEnabled = false;
             WebLoginButton.IsEnabled = false;
@@ -85,10 +88,13 @@ namespace Windit.Views
                 : "web login with in-page form");
             try
             {
-                // Store the credentials for the post-load submit step.
+                // Store the credentials for the fill + login steps.
                 _pendingUser = username;
                 _pendingPass = password;
-                Browser.LoadUrl(WebLoginEngine.EntryUrl);
+                // A synthetic page on a reddit origin: the engine never
+                // downloads reddit's own HTML (its anti-bot layer answers
+                // this browser with a JS challenge that crashes it).
+                Browser.LoadHtml(WebLoginEngine.BuildPageHtml(), WebLoginEngine.PageOrigin);
             }
             catch (Exception ex)
             {
@@ -115,14 +121,20 @@ namespace Windit.Views
                 // names the exact call that triggered it.
                 string ready = Browser.RunScript("document.readyState || '?'");
                 AppLog.D("auth", "web_login_ready", ready ?? "null");
+                string cookies = Browser.RunScript(
+                    WebLoginEngine.BuildCookieScript(WebSession.SnapshotCookies()));
+                AppLog.D("auth", "web_login_cookies", "result=" + (cookies ?? "null"));
                 string boot = Browser.RunScript(WebLoginEngine.BuildBootstrapScript());
                 AppLog.D("auth", "web_login_boot", "result=" + (boot ?? "null"));
                 if (_autoSubmit)
                 {
-                    string sent = Browser.RunScript(WebLoginEngine.BuildSubmitScript(_pendingUser, _pendingPass));
-                    AppLog.D("auth", "web_login_submit", "result=" + (sent ?? "null"));
-                    _pendingUser = null;
-                    _pendingPass = null;
+                    // Fill the page form with the typed credentials and press
+                    // its button with a real tap: the widget sees genuine user
+                    // interaction, which its token must carry.
+                    string fill = Browser.RunScript(
+                        WebLoginEngine.BuildSubmitScript(_pendingUser, _pendingPass));
+                    AppLog.D("auth", "web_login_fill", "result=" + (fill ?? "null"));
+                    TapSignInButton();
                 }
                 StartPolling();
             }
@@ -145,10 +157,42 @@ namespace Windit.Views
         private void Browser_PageCrashed(object sender, string message)
         {
             AppLog.E("auth", "web_login_crash", message ?? "renderer crashed");
+            if (_crashHandled)
+            {
+                return; // one crash, one report: the engine cascades otherwise
+            }
+            _crashHandled = true;
             if (_busy)
             {
                 StopPolling();
                 FinishLogin(L10n.T("str_login_network"));
+            }
+        }
+
+        /// <summary>Presses the page's sign-in button with a real touch tap,
+        /// resolved through the button's own rectangle.</summary>
+        private void TapSignInButton()
+        {
+            try
+            {
+                string rect = Browser.RunScript(
+                    "(function(){var b=document.getElementById('windit_go');" +
+                    "if(!b){return '';}" +
+                    "var r=b.getBoundingClientRect();" +
+                    "return Math.round(r.left+r.width/2)+','+Math.round(r.top+r.height/2);})()");
+                int comma = (rect ?? "").IndexOf(',');
+                int x;
+                int y;
+                if (comma > 0 &&
+                    int.TryParse(rect.Substring(0, comma), out x) &&
+                    int.TryParse(rect.Substring(comma + 1), out y))
+                {
+                    Browser.TapPage(x, y);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.LogException("auth", "web_login_tap", ex);
             }
         }
 
@@ -173,7 +217,7 @@ namespace Windit.Views
             }
         }
 
-        private void Poll_Tick(object sender, EventArgs e)
+        private async void Poll_Tick(object sender, EventArgs e)
         {
             if (!_busy)
             {
@@ -206,13 +250,24 @@ namespace Windit.Views
             if (result.Ok)
             {
                 ShowStatus(L10n.T("str_logging_in"));
-                bool ok = AuthService.AdoptWebLogin(
-                    result.Token, result.Expires, result.Username);
-                if (ok)
+                // Credentials: those typed into the native form, or - for the
+                // in-page path - those the page holds.
+                string user = _pendingUser;
+                string pass = _pendingPass;
+                if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass))
                 {
-                    string user = AuthService.Username ?? result.Username ?? "?";
-                    AppLog.I("auth", "login_ok", "web login completed as u/" + user);
-                    MessageBox.Show(L10n.Format("str_login_success", user),
+                    user = Browser.RunScript("window.__winditValue ? window.__winditValue('windit_user') : ''");
+                    pass = Browser.RunScript("window.__winditValue ? window.__winditValue('windit_pass') : ''");
+                }
+                _pendingUser = null;
+                _pendingPass = null;
+                WebLoginEngine.LoginOutcome outcome =
+                    await WebLoginEngine.PostLoginAsync(user, pass, result.Token);
+                if (outcome.Ok)
+                {
+                    string name = AuthService.Username ?? outcome.Username ?? "?";
+                    AppLog.I("auth", "login_ok", "web login completed as u/" + name);
+                    MessageBox.Show(L10n.Format("str_login_success", name),
                         L10n.T("str_sign_in"), MessageBoxButton.OK);
                     try
                     {
@@ -229,30 +284,37 @@ namespace Windit.Views
                     }
                     return;
                 }
-                AppLog.W("auth", "login_failed", "token could not be stored");
-                FinishLogin(L10n.Format("str_login_failed", "token"));
+                AppLog.W("auth", "login_failed", "web login error " + outcome.Error);
+                FinishLogin(MessageFor(outcome.Error));
                 return;
             }
 
-            // Map the page error code to a localized message.
+            // The widget reported a problem: map it to a localized message.
             string error = result.Error ?? "";
             AppLog.W("auth", "login_failed", "web login error " + error);
-            if (error == "credentials")
+            FinishLogin(MessageFor(error));
+        }
+
+        /// <summary>Localized message for a machine error code.</summary>
+        private static string MessageFor(string code)
+        {
+            if (code == "credentials")
             {
-                FinishLogin(L10n.T("str_login_bad_credentials"));
+                return L10n.T("str_login_bad_credentials");
             }
-            else if (error == "missing")
+            if (code == "2fa")
             {
-                FinishLogin(L10n.T("str_login_missing"));
+                return L10n.T("str_login_2fa");
             }
-            else if (error == "captcha" || error == "captcha_load")
+            if (code == "missing")
             {
-                FinishLogin(L10n.Format("str_login_failed", "captcha"));
+                return L10n.T("str_login_missing");
             }
-            else
+            if (code == "network")
             {
-                FinishLogin(L10n.Format("str_login_failed", error));
+                return L10n.T("str_login_network");
             }
+            return L10n.Format("str_login_failed", code ?? "?");
         }
 
         private void FinishLogin(string message)

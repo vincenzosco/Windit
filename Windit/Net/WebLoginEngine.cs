@@ -1,31 +1,44 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Threading.Tasks;
 using Windit.Json;
+using Windit.Logging;
+using Windit.Util;
 
 namespace Windit.Net
 {
     /// <summary>
-    /// Drives reddit's web login inside the in-app WebKit view.
+    /// Signs in through reddit's real web login, without any OAuth app
+    /// registration. Two halves:
     ///
-    /// How it works (discovered from reddit's own login page):
-    /// 1. a light page on www.reddit.com gives the engine a real reddit origin;
-    /// 2. two shreddit calls seed the session and the csrf_token cookie;
-    /// 3. the real reCAPTCHA Enterprise widget runs as JS and issues a token
-    ///    bound to that page (bare HTTP token exchanges are refused by reddit
-    ///    with "INVALID" - the widget must actually execute);
-    /// 4. the login goes to /svc/shreddit/account/login as a form POST with the
-    ///    widget token and the csrf token;
-    /// 5. a successful reply sets the reddit_session cookie, which is swapped
-    ///    for an API access token at /auth/v2/oauth/access-token/session using
-    ///    the Android app's public client id (no app registration needed).
+    /// 1. In-page (the in-app WebKit view): a synthetic page is loaded with a
+    ///    reddit base URL, so the document has a real reddit origin but the
+    ///    engine never downloads reddit's own HTML - which matters, because
+    ///    the anti-bot layer answers old browsers with a JS challenge that
+    ///    crashes the engine. The real reCAPTCHA Enterprise widget runs in
+    ///    that page and issues a token bound to the reddit origin (bare HTTP
+    ///    token requests are refused with "INVALID"; the widget must really
+    ///    execute). The session cookies collected by WebSession are injected
+    ///    so the page context matches the app's web session.
     ///
-    /// The page reports back through window.__winditResult (a JSON string),
+    /// 2. Server side (PostLoginAsync, our own HTTP stack): the login form
+    ///    goes to /svc/shreddit/account/login exactly as the website sends it
+    ///    (form POST + widget token + csrf token). A successful reply sets the
+    ///    reddit_session cookie, which is swapped for an API access token at
+    ///    /auth/v2/oauth/access-token/session using the Android app's public
+    ///    client id. No tokens to create, no app to register.
+    ///
+    /// The page reports back through window.__winditResult (a JSON string)
     /// polled by the caller with WebKitView.RunScript.
     /// </summary>
     public static class WebLoginEngine
     {
-        /// <summary>Light HTML page on reddit.com: real origin, tiny payload.</summary>
-        public const string EntryUrl = "https://www.reddit.com/windit-login-page";
+        /// <summary>Document origin for the synthetic page. It must look like
+        /// reddit to the widget, whose tokens carry the origin they were
+        /// issued from.</summary>
+        public const string PageOrigin = "https://www.reddit.com/";
 
         /// <summary>reddit's own web login site key (public by design).</summary>
         private const string SiteKey = "6LfirrMoAAAAAHZOipvza4kpp_VtTwLNuXVwURNQ";
@@ -37,13 +50,95 @@ namespace Windit.Net
         /// id, accepted by the token exchange as client authentication.</summary>
         private const string ClientBasic = "b2hYcG9xclpZdWIxa2c6";
 
-        /// <summary>Scopes the app asks the API token for (same set the
-        /// Android app uses).</summary>
+        /// <summary>Scopes the API token is asked for (the set the Android
+        /// app uses).</summary>
         private const string Scopes =
             "identity read edit vote save subscribe report mysubwindits history submit";
 
-        /// <summary>JS evaluated once after the entry page loads: builds the
-        /// login form, seeds the session cookies, loads the real widget.</summary>
+        private const string LoginPostUrl =
+            "https://www.reddit.com/svc/shreddit/account/login";
+        private const string TokenUrl =
+            "https://www.reddit.com/auth/v2/oauth/access-token/session";
+        private const string MeUrl = "https://www.reddit.com/api/me.json";
+
+        // ------------------------------------------------------------ page
+
+        /// <summary>
+        /// The sign-in page shown in the view. It is a plain document (nothing
+        /// is downloaded from reddit), styled like a compact login form so the
+        /// brief moment it is visible still looks native to the app.
+        /// </summary>
+        public static string BuildPageHtml()
+        {
+            return
+                "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
+                "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+                "<style>" +
+                "body{margin:0;background:#fff;color:#1a1a1b;" +
+                "font-family:'Segoe UI',sans-serif}" +
+                "#wrap{padding:18px}" +
+                "h1{font-size:21px;margin:0 0 2px}" +
+                "p{color:#7c7c7c;font-size:12px;margin:4px 0 16px}" +
+                "label{font-size:12px;color:#7c7c7c;display:block;margin:12px 0 4px}" +
+                "input{width:100%;-webkit-box-sizing:border-box;box-sizing:border-box;" +
+                "padding:9px;font-size:15px;border:1px solid #d7dadc;" +
+                "border-radius:4px;background:#fff}" +
+                "button{margin-top:18px;width:100%;padding:11px;font-size:15px;" +
+                "border:0;border-radius:4px;background:#0079d3;color:#fff}" +
+                "button[disabled]{background:#7db8e0}" +
+                "#windit_status{margin-top:10px;color:#ea0027;font-size:12px;min-height:15px}" +
+                "</style></head><body><div id=\"wrap\">" +
+                "<h1>Windit</h1>" +
+                "<p>" + HtmlEscape(L10n.T("str_login_intro")) + "</p>" +
+                "<label for=\"windit_user\">" + HtmlEscape(L10n.T("str_login_user_label")) + "</label>" +
+                "<input id=\"windit_user\" type=\"text\" autocomplete=\"username\">" +
+                "<label for=\"windit_pass\">" + HtmlEscape(L10n.T("str_login_pass_label")) + "</label>" +
+                "<input id=\"windit_pass\" type=\"password\" autocomplete=\"current-password\">" +
+                "<button id=\"windit_go\" type=\"button\" onclick=\"window.__winditGo&&window.__winditGo()\">" +
+                HtmlEscape(L10n.T("str_login_button")) + "</button>" +
+                "<div id=\"windit_status\"></div>" +
+                "</div></body></html>";
+        }
+
+        /// <summary>
+        /// JS that seeds the page's cookie jar with the app's web session
+        /// cookies, so the page context and the HTTP login share one identity.
+        /// Each entry is "name=value"; the first '=' splits them.
+        /// </summary>
+        public static string BuildCookieScript(IEnumerable<KeyValuePair<string, string>> cookies)
+        {
+            var sb = new StringBuilder();
+            sb.Append("(function(){try{var a=[");
+            bool first = true;
+            if (cookies != null)
+            {
+                foreach (var kv in cookies)
+                {
+                    if (string.IsNullOrEmpty(kv.Key) || kv.Value == null)
+                    {
+                        continue;
+                    }
+                    if (!first)
+                    {
+                        sb.Append(',');
+                    }
+                    first = false;
+                    sb.Append(JsonString(kv.Key + "=" + kv.Value));
+                }
+            }
+            sb.Append("];for(var i=0;i<a.length;i++){var j=a[i].indexOf('=');" +
+                "var n=a[i].slice(0,j);var v=a[i].slice(j+1);" +
+                "document.cookie=n+'='+v+'; path=/; domain=.reddit.com';" +
+                "document.cookie=n+'='+v+'; path=/';}" +
+                "return 'ok';}catch(e){return 'err';}})();");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// JS evaluated once after the page loads: wires the form and pulls in
+        /// Google's real widget. No reddit request is made from the page - the
+        /// app performs the login itself once the token exists.
+        /// </summary>
         public static string BuildBootstrapScript()
         {
             return
@@ -52,27 +147,13 @@ namespace Windit.Net
                 "  window.__winditBoot = true;" +
                 "  window.__winditResult = '';" +
                 "  window.__winditReady = false;" +
-                "  try {" +
-                "    document.body.innerHTML =" +
-                "      '<div style=\"font-family:sans-serif;padding:24px;\">" +
-                "       <h2 style=\"margin:0 0 4px;\">Windit</h2>" +
-                "       <div id=\"windit_status\" style=\"margin:0 0 16px;color:#666;\">…</div>" +
-                "       <input id=\"windit_user\" type=\"text\" placeholder=\"username\"" +
-                "         style=\"display:block;width:92%;margin:8px 0;padding:8px;\"" +
-                "         autocomplete=\"username\">" +
-                "       <input id=\"windit_pass\" type=\"password\" placeholder=\"password\"" +
-                "         style=\"display:block;width:92%;margin:8px 0;padding:8px;\"" +
-                "         autocomplete=\"current-password\">" +
-                "       <button id=\"windit_go\" type=\"button\" style=\"padding:10px 20px;\"" +
-                "         onclick=\"window.__winditLogin()\">Log in</button>" +
-                "       </div>';" +
-                "  } catch (e) {}" +
                 "  function status(t) {" +
                 "    var el = document.getElementById('windit_status');" +
                 "    if (el) { el.textContent = t; }" +
                 "  }" +
                 "  window.__winditStatus = status;" +
                 "  function setVal(input, v) {" +
+                "    input.focus();" +
                 "    input.value = v;" +
                 "    input.dispatchEvent(new Event('input', { bubbles: true }));" +
                 "    input.dispatchEvent(new Event('change', { bubbles: true }));" +
@@ -82,96 +163,31 @@ namespace Windit.Net
                 "    setVal(document.getElementById('windit_user'), u);" +
                 "    setVal(document.getElementById('windit_pass'), p);" +
                 "  };" +
-                "  function cookie(name) {" +
-                "    var parts = (document.cookie || '').split(';');" +
-                "    for (var i = 0; i < parts.length; i++) {" +
-                "      var kv = parts[i].replace(/^\\s+/, '').split('=');" +
-                "      if (kv[0] === name) { return decodeURIComponent(kv[1] || ''); }" +
-                "    }" +
-                "    return '';" +
-                "  }" +
-                "  function xhr(method, url, body, contentType, headers, done) {" +
-                "    var r = new XMLHttpRequest();" +
-                "    r.open(method, url, true);" +
-                "    if (contentType) { r.setRequestHeader('Content-Type', contentType); }" +
-                "    if (headers) {" +
-                "      for (var k in headers) {" +
-                "        if (headers.hasOwnProperty(k)) { r.setRequestHeader(k, headers[k]); }" +
-                "      }" +
-                "    }" +
-                "    r.onreadystatechange = function () {" +
-                "      if (r.readyState === 4) { done(r.status, r.responseText || ''); }" +
-                "    };" +
-                "    r.send(body || null);" +
-                "  }" +
+                "  window.__winditValue = function (id) {" +
+                "    var el = document.getElementById(id);" +
+                "    return el ? el.value : '';" +
+                "  };" +
                 "  function finish(obj) {" +
                 "    window.__winditResult = JSON.stringify(obj);" +
                 "    var go = document.getElementById('windit_go');" +
                 "    if (go) { go.disabled = false; }" +
                 "  }" +
                 "  window.__winditFinish = finish;" +
-                "  window.__winditLogin = function () {" +
+                "  window.__winditGo = function () {" +
                 "    var u = document.getElementById('windit_user').value;" +
                 "    var p = document.getElementById('windit_pass').value;" +
                 "    if (!u || !p) { finish({ ok: false, error: 'missing' }); return; }" +
                 "    var go = document.getElementById('windit_go');" +
                 "    if (go) { go.disabled = true; }" +
-                "    status('…');" +
+                "    status('...');" +
                 "    var tries = 0;" +
                 "    (function waitReady() {" +
                 "    if (window.grecaptcha && window.grecaptcha.enterprise) {" +
                 "    window.grecaptcha.enterprise.ready(function () {" +
                 "      window.grecaptcha.enterprise.execute('" + SiteKey + "'," +
                 "        { action: '" + LoginAction + "' }).then(function (tok) {" +
-                "        var body =" +
-                "          'username=' + encodeURIComponent(u) +" +
-                "          '&password=' + encodeURIComponent(p) +" +
-                "          '&recaptcha_token=' + encodeURIComponent(tok) +" +
-                "          '&recaptcha_use_checkbox=false' +" +
-                "          '&recaptcha_action=' + encodeURIComponent('" + LoginAction + "') +" +
-                "          '&csrf_token=' + encodeURIComponent(cookie('csrf_token'));" +
-                "        xhr('POST', '/svc/shreddit/account/login', body," +
-                "          'application/x-www-form-urlencoded', null," +
-                "          function (status1, text1) {" +
-                "            if (/name=\"password\"/.test(text1)) {" +
-                "              finish({ ok: false, error: 'credentials' }); return;" +
-                "            }" +
-                "            if (/faceplate-alert/.test(text1)) {" +
-                "              var m = text1.match(/message=\"([^\"]*)\"/);" +
-                "              finish({ ok: false, error: m ? m[1] : 'rejected' }); return;" +
-                "            }" +
-                "            if (status1 !== 200) {" +
-                "              finish({ ok: false, error: 'http' + status1 }); return;" +
-                "            }" +
-                "            // The reply set the reddit_session cookie: swap it for" +
-                "            // an API access token like the official app does." +
-                "            xhr('POST', '/auth/v2/oauth/access-token/session'," +
-                "              JSON.stringify({ scopes: '" + Scopes + "'.split(' ') })," +
-                "              'application/json'," +
-                "              { 'Authorization': 'Basic " + ClientBasic + "' }," +
-                "              function (status2, text2) {" +
-                "                var token = '';" +
-                "                var expires = 3600;" +
-                "                try {" +
-                "                  var j = JSON.parse(text2);" +
-                "                  token = j.access_token || j.token || '';" +
-                "                  expires = parseInt(j.expires_in || j.expiresIn || '3600', 10);" +
-                "                } catch (e) {}" +
-                "                if (!token) {" +
-                "                  finish({ ok: false, error: 'token' }); return;" +
-                "                }" +
-                "                xhr('GET', '/api/me.json', null, null, null," +
-                "                  function (status3, text3) {" +
-                "                    var user = u;" +
-                "                    try {" +
-                "                      var me = JSON.parse(text3);" +
-                "                      user = (me.data && me.data.name) || u;" +
-                "                    } catch (e) {}" +
-                "                    finish({ ok: true, token: token," +
-                "                      expires: expires, user: user });" +
-                "                  });" +
-                "              });" +
-                "          });" +
+                "        finish({ ok: true, token: tok });" +
+                "      }, function () { finish({ ok: false, error: 'captcha' }); });" +
                 "    }, function () { finish({ ok: false, error: 'captcha' }); });" +
                 "    return;" +
                 "    }" +
@@ -179,53 +195,42 @@ namespace Windit.Net
                 "    setTimeout(waitReady, 500);" +
                 "    })();" +
                 "  };" +
-                "  // Seed the session: the two shreddit calls below are what the" +
-                "  // login page runs first; one of them hands out the csrf_token" +
-                "  // cookie the login form requires." +
-                "  xhr('GET', '/svc/shreddit/data-protection-consent', null, null, null," +
-                "    function () {" +
-                "      var sid = Math.random().toString(36).slice(2);" +
-                "      xhr('GET', '/svc/shreddit/update-recaptcha?k=' +" +
-                "        encodeURIComponent(btoa('login|initial|' + sid)), null, null, null," +
-                "        function () {" +
-                "          var s = document.createElement('script');" +
-                "          s.src = 'https://www.google.com/recaptcha/enterprise.js?render=" + SiteKey + "';" +
-                "          s.onload = function () {" +
-                "            window.__winditReady = true;" +
-                "            status('ready');" +
-                "          };" +
-                "          s.onerror = function () {" +
-                "            finish({ ok: false, error: 'captcha_load' });" +
-                "          };" +
-                "          document.head.appendChild(s);" +
-                "        });" +
-                "    });" +
+                "  try {" +
+                "    var s = document.createElement('script');" +
+                "    s.src = 'https://www.google.com/recaptcha/enterprise.js?render=" + SiteKey + "';" +
+                "    s.onload = function () { window.__winditReady = true; status(''); };" +
+                "    s.onerror = function () { finish({ ok: false, error: 'captcha_load' }); };" +
+                "    document.head.appendChild(s);" +
+                "  } catch (e) { finish({ ok: false, error: 'captcha_load' }); }" +
                 "  return 'ok';" +
                 "})();";
         }
 
-        /// <summary>JS that fills the page form with the credentials the user
-        /// typed into the app and starts the login. The widget sees the very
-        /// same input events a person typing in the page would produce.</summary>
+        /// <summary>
+        /// JS that fills the page form with the credentials the user typed into
+        /// the app and presses the button. The values are set through real DOM
+        /// input events and the press is delivered as a real touch tap by the
+        /// caller, so the widget sees genuine user interaction.
+        /// </summary>
         public static string BuildSubmitScript(string username, string password)
         {
             return
                 "(function () {" +
+                "  if (!window.__winditBoot) { return 'not-ready'; }" +
                 "  window.__winditSet(" + JsonString(username ?? "") + ", " +
                     JsonString(password ?? "") + ");" +
-                "  window.__winditLogin();" +
                 "  return 'ok';" +
                 "})();";
         }
 
-        /// <summary>Result of a web login attempt, parsed from the page.</summary>
+        // ------------------------------------------------------------ result
+
+        /// <summary>What the page reported about the widget.</summary>
         public sealed class Result
         {
             public bool Ok { get; set; }
             public string Error { get; set; }
             public string Token { get; set; }
-            public int Expires { get; set; }
-            public string Username { get; set; }
         }
 
         /// <summary>Parses the window.__winditResult JSON reported by the page.
@@ -246,37 +251,26 @@ namespace Windit.Net
                 }
                 object ok;
                 map.TryGetValue("ok", out ok);
-                if (!(ok is bool))
+                bool okFlag = ok is bool && (bool)ok;
+                if (okFlag)
+                {
+                    object token;
+                    map.TryGetValue("token", out token);
+                    string tok = token as string;
+                    if (string.IsNullOrEmpty(tok))
+                    {
+                        return null;
+                    }
+                    return new Result { Ok = true, Token = tok };
+                }
+                object err;
+                map.TryGetValue("error", out err);
+                string error = err as string;
+                if (string.IsNullOrEmpty(error))
                 {
                     return null;
                 }
-                var result = new Result();
-                result.Ok = (bool)ok;
-                object value;
-                if (map.TryGetValue("error", out value))
-                {
-                    result.Error = value as string;
-                }
-                if (map.TryGetValue("token", out value))
-                {
-                    result.Token = value as string;
-                }
-                if (map.TryGetValue("user", out value))
-                {
-                    result.Username = value as string;
-                }
-                if (map.TryGetValue("expires", out value) && value != null)
-                {
-                    try
-                    {
-                        result.Expires = Convert.ToInt32(value);
-                    }
-                    catch (Exception)
-                    {
-                        result.Expires = 3600;
-                    }
-                }
-                return result;
+                return new Result { Ok = false, Error = error };
             }
             catch (Exception)
             {
@@ -284,11 +278,207 @@ namespace Windit.Net
             }
         }
 
-        /// <summary>Escapes a string for embedding in a JS single-expression
-        /// argument list (JSON string literal syntax is valid JS).</summary>
+        // ------------------------------------------------------------ server side
+
+        /// <summary>Outcome of the server-side half of the sign-in.</summary>
+        public sealed class LoginOutcome
+        {
+            public bool Ok { get; set; }
+            /// <summary>Machine code: credentials, 2fa, captcha, interaction,
+            /// ratelimit, token, network, or httpNNN.</summary>
+            public string Error { get; set; }
+            public string Username { get; set; }
+        }
+
+        /// <summary>
+        /// Sends the login the way the website does - form POST with the widget
+        /// token and the session's csrf token - then swaps the session cookie
+        /// for an API access token and stores both. Runs on the app's own HTTP
+        /// stack, which the anti-bot layer accepts. Never throws.
+        /// </summary>
+        public static async Task<LoginOutcome> PostLoginAsync(string username, string password, string widgetToken)
+        {
+            var outcome = new LoginOutcome();
+            try
+            {
+                string csrf = WebSession.GetCookie("csrf_token");
+                var form = new StringBuilder();
+                form.Append("username=").Append(FormEncode(username));
+                form.Append("&password=").Append(FormEncode(password));
+                form.Append("&otp=");
+                form.Append("&recaptcha_token=").Append(FormEncode(widgetToken));
+                form.Append("&recaptcha_action=").Append(FormEncode(LoginAction));
+                form.Append("&recaptcha_use_checkbox=false");
+                form.Append("&csrf_token=").Append(FormEncode(csrf));
+
+                WebSession.AuthResult reply =
+                    await WebSession.PostFormAsync(LoginPostUrl, form.ToString());
+                AppLog.D("auth", "web_login_post", "status=" + reply.Status +
+                    " body.len=" + (reply.Body == null ? 0 : reply.Body.Length));
+
+                if (!reply.Success)
+                {
+                    outcome.Error = ClassifyLoginError(reply.Body, reply.Status);
+                    return outcome;
+                }
+
+                // The reply set reddit_session. Swap it for an API token like
+                // the official app does, using its public client id.
+                string scopesJson = BuildScopesJson();
+                WebSession.AuthResult exchanged = await WebSession.PostAuthAsync(
+                    TokenUrl, scopesJson, "Basic " + ClientBasic);
+                AppLog.D("auth", "web_login_token", "status=" + exchanged.Status);
+                string token = ExtractJsonString(exchanged.Body, "access_token");
+                if (string.IsNullOrEmpty(token))
+                {
+                    token = ExtractJsonString(exchanged.Body, "token");
+                }
+                int expires = ExtractJsonInt(exchanged.Body, "expires_in", 3600);
+                if (string.IsNullOrEmpty(token))
+                {
+                    outcome.Error = "token";
+                    return outcome;
+                }
+
+                // Account name: the API reads it from the same session.
+                string me = await WebSession.RawAsync(MeUrl, null);
+                string name = ExtractJsonString(me, "name");
+                if (string.IsNullOrEmpty(name))
+                {
+                    name = username;
+                }
+
+                if (!AuthService.AdoptWebLogin(token, expires, name))
+                {
+                    outcome.Error = "token";
+                    return outcome;
+                }
+                outcome.Ok = true;
+                outcome.Username = name ?? username;
+                AppLog.I("auth", "web_login_done", "session adopted as u/" + outcome.Username);
+            }
+            catch (Exception ex)
+            {
+                AppLog.LogException("auth", "web_login_post", ex);
+                outcome.Error = "network";
+            }
+            return outcome;
+        }
+
+        /// <summary>Maps an error reply to a small machine code the UI turns
+        /// into a localized message.</summary>
+        private static string ClassifyLoginError(string body, int status)
+        {
+            string b = body ?? "";
+            if (b.Contains("two_factor"))
+            {
+                return "2fa";
+            }
+            if (b.Contains("user-interaction") || b.Contains("user_interaction"))
+            {
+                return "interaction";
+            }
+            if (b.Contains("recaptcha_token") || b.Contains("RECAPTCHA"))
+            {
+                return "captcha";
+            }
+            if (b.Contains("USERNAME_DOES_NOT_EXIST") || b.Contains("INVALID_CREDENTIALS") ||
+                b.Contains("WRONG_PASSWORD") || b.Contains("Invalid email or password") ||
+                b.Contains("name=\"password\""))
+            {
+                return "credentials";
+            }
+            if (b.Contains("RATELIMIT") || b.Contains("ratelimit"))
+            {
+                return "ratelimit";
+            }
+            return "http" + status.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>The scopes array as a JSON body for the token exchange.</summary>
+        private static string BuildScopesJson()
+        {
+            var sb = new StringBuilder("{\"scopes\":[");
+            string[] parts = Scopes.Split(' ');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(',');
+                }
+                sb.Append(JsonString(parts[i]));
+            }
+            return sb.Append("]}").ToString();
+        }
+
+        /// <summary>First string value for a key in a flat-ish JSON body.</summary>
+        private static string ExtractJsonString(string body, string key)
+        {
+            if (string.IsNullOrEmpty(body))
+            {
+                return null;
+            }
+            string needle = "\"" + key + "\":\"";
+            int at = body.IndexOf(needle, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return null;
+            }
+            int start = at + needle.Length;
+            var sb = new StringBuilder();
+            for (int i = start; i < body.Length; i++)
+            {
+                char c = body[i];
+                if (c == '\\' && i + 1 < body.Length)
+                {
+                    sb.Append(body[i + 1]);
+                    i++;
+                }
+                else if (c == '"')
+                {
+                    break;
+                }
+                else
+                {
+                    sb.Append(c);
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>First integer value for a key in a JSON body.</summary>
+        private static int ExtractJsonInt(string body, string key, int fallback)
+        {
+            if (string.IsNullOrEmpty(body))
+            {
+                return fallback;
+            }
+            string needle = "\"" + key + "\":";
+            int at = body.IndexOf(needle, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return fallback;
+            }
+            int i = at + needle.Length;
+            int value;
+            if (int.TryParse(body.Substring(i).TrimStart().Split(',')[0].Trim().Trim('"'),
+                NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+            {
+                return value > 0 ? value : fallback;
+            }
+            return fallback;
+        }
+
+        /// <summary>Percent-encodes one form field value.</summary>
+        private static string FormEncode(string value)
+        {
+            return Uri.EscapeDataString(value ?? "");
+        }
+
+        /// <summary>Escapes a string for embedding in a JS single call.</summary>
         private static string JsonString(string value)
         {
-            var sb = new System.Text.StringBuilder("\"");
+            var sb = new StringBuilder("\"");
             foreach (char c in value ?? "")
             {
                 if (c == '"' || c == '\\')
@@ -297,7 +487,7 @@ namespace Windit.Net
                 }
                 else if (c < 0x20)
                 {
-                    sb.Append("\\u").Append(((int)c).ToString("x4"));
+                    sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
                 }
                 else
                 {
@@ -305,6 +495,16 @@ namespace Windit.Net
                 }
             }
             return sb.Append('"').ToString();
+        }
+
+        /// <summary>Escapes text for HTML element content.</summary>
+        private static string HtmlEscape(string value)
+        {
+            return (value ?? "")
+                .Replace("&", "&amp;")
+                .Replace("<", "&lt;")
+                .Replace(">", "&gt;")
+                .Replace("\"", "&quot;");
         }
     }
 }

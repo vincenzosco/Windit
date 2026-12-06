@@ -282,6 +282,9 @@ namespace Windit.Controls
                     {
                         PageCrashed(this, message ?? "renderer crashed");
                     }
+                    // The engine respawns and crashes again in a tight loop:
+                    // dropping the view ends the cascade at the first crash.
+                    DestroyView();
                     break;
             }
         }
@@ -399,6 +402,50 @@ namespace Windit.Controls
             }
             AppLog.D("net", "webkit_load", url);
             Wkwp.wkwp_view_load_url(_view, url);
+            QueuePaint();
+        }
+
+        /// <summary>Loads a page from an HTML string. The base URL becomes the
+        /// document's origin: the sign-in page uses a reddit URL so the
+        /// reCAPTCHA widget issues reddit-bound tokens without the engine ever
+        /// downloading reddit's own HTML (its anti-bot layer answers old
+        /// browsers with a JS challenge that crashes this engine).</summary>
+        public void LoadHtml(string html, string baseUrl)
+        {
+            EnsureView();
+            if (_view == IntPtr.Zero)
+            {
+                Dispatcher.BeginInvoke(new Action(() => LoadHtml(html, baseUrl)));
+                return;
+            }
+            AppLog.D("net", "webkit_load_html", baseUrl ?? "");
+            Wkwp.wkwp_view_load_html(_view, html ?? "", baseUrl ?? "about:blank");
+            QueuePaint();
+        }
+
+        /// <summary>Sends text into the page's focused field through the
+        /// engine's own input pipeline, so the page sees real input events.</summary>
+        public void EditText(string text)
+        {
+            if (_view == IntPtr.Zero)
+            {
+                return;
+            }
+            string value = text ?? "";
+            int caret = value.Length;
+            Wkwp.wkwp_view_edit_text(_view, value, caret, caret, ++_editSequence);
+            QueuePaint();
+        }
+
+        /// <summary>Sends a real touch tap at page (CSS pixel) coordinates.</summary>
+        public void TapPage(int pageX, int pageY)
+        {
+            if (_view == IntPtr.Zero)
+            {
+                return;
+            }
+            Wkwp.wkwp_view_tap(_view,
+                (int)Math.Round(pageX * _scale), (int)Math.Round(pageY * _scale));
             QueuePaint();
         }
 

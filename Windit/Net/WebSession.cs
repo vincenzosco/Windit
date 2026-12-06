@@ -246,7 +246,8 @@ namespace Windit.Net
         /// guest session into the user's one. Error replies are returned too
         /// (reddit reports field level problems in their bodies), so callers
         /// can explain what went wrong. Never throws.</summary>
-        public static Task<AuthResult> PostAuthAsync(string url, string jsonBody)
+        public static Task<AuthResult> PostAuthAsync(string url, string jsonBody,
+            string authorization = null)
         {
             var tcs = new TaskCompletionSource<AuthResult>();
             try
@@ -258,7 +259,99 @@ namespace Windit.Net
                 req.AllowAutoRedirect = true;
                 req.Accept = "application/json";
                 req.ContentType = "application/json";
+                if (!string.IsNullOrEmpty(authorization))
+                {
+                    TryHeader(req, "Authorization", authorization);
+                }
                 byte[] payload = Encoding.UTF8.GetBytes(jsonBody ?? "");
+                TryHeader(req, "Accept-Language",
+                    System.Globalization.CultureInfo.CurrentUICulture.Name + ",en;q=0.8");
+                req.BeginGetRequestStream(ar =>
+                {
+                    try
+                    {
+                        var open = (HttpWebRequest)ar.AsyncState;
+                        using (Stream stream = open.EndGetRequestStream(ar))
+                        {
+                            stream.Write(payload, 0, payload.Length);
+                        }
+                        open.BeginGetResponse(ar2 =>
+                        {
+                            var result = new AuthResult();
+                            try
+                            {
+                                var pending = (HttpWebRequest)ar2.AsyncState;
+                                using (var resp = (HttpWebResponse)pending.EndGetResponse(ar2))
+                                {
+                                    result.Status = (int)resp.StatusCode;
+                                    result.Success = result.Status >= 200 && result.Status < 300;
+                                    using (var reader = new StreamReader(resp.GetResponseStream()))
+                                    {
+                                        result.Body = reader.ReadToEnd();
+                                    }
+                                }
+                            }
+                            catch (WebException wex)
+                            {
+                                var resp = wex.Response as HttpWebResponse;
+                                if (resp != null)
+                                {
+                                    result.Status = (int)resp.StatusCode;
+                                    try
+                                    {
+                                        using (var reader = new StreamReader(resp.GetResponseStream()))
+                                        {
+                                            result.Body = reader.ReadToEnd();
+                                        }
+                                    }
+                                    catch (Exception) { }
+                                }
+                                else
+                                {
+                                    result.Status = -1;
+                                }
+                            }
+                            catch (Exception)
+                            {
+                                result.Status = -1;
+                            }
+                            SaveCookies();
+                            tcs.SetResult(result);
+                        }, open);
+                    }
+                    catch (Exception ex)
+                    {
+                        tcs.SetException(ex);
+                    }
+                }, req);
+            }
+            catch (Exception ex)
+            {
+                tcs.SetException(ex);
+            }
+            return tcs.Task;
+        }
+
+        /// <summary>POSTs a urlencoded form exactly like the website's login
+        /// form does: browser user agent, the session's cookies, and reddit's
+        /// origin headers. Every cookie the reply sets is kept, so a
+        /// successful login upgrades the guest session to the user's one.
+        /// Error replies are returned too. Never throws.</summary>
+        public static Task<AuthResult> PostFormAsync(string url, string formBody)
+        {
+            var tcs = new TaskCompletionSource<AuthResult>();
+            try
+            {
+                var req = (HttpWebRequest)WebRequest.Create(new Uri(url, UriKind.Absolute));
+                req.Method = "POST";
+                req.UserAgent = BrowserUA;
+                req.CookieContainer = Jar;
+                req.AllowAutoRedirect = true;
+                req.Accept = "*/*";
+                req.ContentType = "application/x-www-form-urlencoded";
+                TryHeader(req, "Origin", "https://www.reddit.com");
+                TryHeader(req, "Referer", "https://www.reddit.com/");
+                byte[] payload = Encoding.UTF8.GetBytes(formBody ?? "");
                 TryHeader(req, "Accept-Language",
                     System.Globalization.CultureInfo.CurrentUICulture.Name + ",en;q=0.8");
                 req.BeginGetRequestStream(ar =>
@@ -480,6 +573,47 @@ namespace Windit.Net
             {
             }
             return false;
+        }
+
+        /// <summary>Value of a session cookie, or "" when it is absent.</summary>
+        public static string GetCookie(string name)
+        {
+            try
+            {
+                foreach (Cookie c in Jar.GetCookies(new Uri("https://www.reddit.com")))
+                {
+                    if (c.Name == name)
+                    {
+                        return c.Value ?? "";
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return "";
+        }
+
+        /// <summary>Copy of the current session cookies as name/value pairs.
+        /// The sign-in page re-injects them so the web view and the app's HTTP
+        /// calls share one identity.</summary>
+        public static List<KeyValuePair<string, string>> SnapshotCookies()
+        {
+            var list = new List<KeyValuePair<string, string>>();
+            try
+            {
+                foreach (Cookie c in Jar.GetCookies(new Uri("https://www.reddit.com")))
+                {
+                    if (!string.IsNullOrEmpty(c.Name) && !string.IsNullOrEmpty(c.Value))
+                    {
+                        list.Add(new KeyValuePair<string, string>(c.Name, c.Value));
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return list;
         }
 
         private static void SaveCookies()
