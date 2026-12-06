@@ -596,9 +596,11 @@ namespace Windit.Controls
                 return;
             }
             Point p = e.ManipulationOrigin;
-            int dx = (int)Math.Round(-e.DeltaManipulation.Translation.X * _scale);
-            int dy = (int)Math.Round(-e.DeltaManipulation.Translation.Y * _scale);
+            int dx = (int)Math.Round(e.DeltaManipulation.Translation.X * _scale);
+            int dy = (int)Math.Round(e.DeltaManipulation.Translation.Y * _scale);
             Wkwp.wkwp_view_scroll_gesture(_view, ToBufferX(p), ToBufferY(p), dx, dy, Wkwp.PhaseChanged);
+            // Handled: no ancestor may pan on these deltas too.
+            e.Handled = true;
             QueuePaint();
         }
 

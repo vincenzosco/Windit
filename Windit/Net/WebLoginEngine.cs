@@ -76,20 +76,18 @@ namespace Windit.Net
                 "<style>" +
                 "body{margin:0;background:#fff;color:#1a1a1b;" +
                 "font-family:'Segoe UI',sans-serif}" +
-                "#wrap{padding:18px}" +
-                "h1{font-size:21px;margin:0 0 2px}" +
-                "p{color:#7c7c7c;font-size:12px;margin:4px 0 16px}" +
-                "label{font-size:12px;color:#7c7c7c;display:block;margin:12px 0 4px}" +
+                "#wrap{padding:14px}" +
+                "h1{font-size:19px;margin:0 0 8px}" +
+                "label{font-size:11px;color:#7c7c7c;display:block;margin:8px 0 3px}" +
                 "input{width:100%;-webkit-box-sizing:border-box;box-sizing:border-box;" +
-                "padding:9px;font-size:15px;border:1px solid #d7dadc;" +
+                "padding:8px;font-size:15px;border:1px solid #d7dadc;" +
                 "border-radius:4px;background:#fff}" +
-                "button{margin-top:18px;width:100%;padding:11px;font-size:15px;" +
+                "button{margin-top:14px;width:100%;padding:10px;font-size:15px;" +
                 "border:0;border-radius:4px;background:#0079d3;color:#fff}" +
                 "button[disabled]{background:#7db8e0}" +
-                "#windit_status{margin-top:10px;color:#ea0027;font-size:12px;min-height:15px}" +
+                "#windit_status{margin-top:8px;color:#ea0027;font-size:12px;min-height:14px}" +
                 "</style></head><body><div id=\"wrap\">" +
                 "<h1>Windit</h1>" +
-                "<p>" + HtmlEscape(L10n.T("str_login_intro")) + "</p>" +
                 "<label for=\"windit_user\">" + HtmlEscape(L10n.T("str_login_user_label")) + "</label>" +
                 "<input id=\"windit_user\" type=\"text\" autocomplete=\"username\">" +
                 "<label for=\"windit_pass\">" + HtmlEscape(L10n.T("str_login_pass_label")) + "</label>" +

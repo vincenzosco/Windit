@@ -117,23 +117,19 @@ namespace Windit.Views
             AppLog.D("auth", "web_login_page", url.Split('?')[0]);
             try
             {
-                // Every step is logged: if the renderer dies, the last entry
-                // names the exact call that triggered it.
-                string ready = Browser.RunScript("document.readyState || '?'");
-                AppLog.D("auth", "web_login_ready", ready ?? "null");
-                string cookies = Browser.RunScript(
+                // Every step is isolated and logged: the last entry before a
+                // failure names the exact call that caused it.
+                TryScript("web_login_ready", "document.readyState || '?'");
+                TryScript("web_login_cookies",
                     WebLoginEngine.BuildCookieScript(WebSession.SnapshotCookies()));
-                AppLog.D("auth", "web_login_cookies", "result=" + (cookies ?? "null"));
-                string boot = Browser.RunScript(WebLoginEngine.BuildBootstrapScript());
-                AppLog.D("auth", "web_login_boot", "result=" + (boot ?? "null"));
+                TryScript("web_login_boot", WebLoginEngine.BuildBootstrapScript());
                 if (_autoSubmit)
                 {
                     // Fill the page form with the typed credentials and press
                     // its button with a real tap: the widget sees genuine user
                     // interaction, which its token must carry.
-                    string fill = Browser.RunScript(
+                    TryScript("web_login_fill",
                         WebLoginEngine.BuildSubmitScript(_pendingUser, _pendingPass));
-                    AppLog.D("auth", "web_login_fill", "result=" + (fill ?? "null"));
                     TapSignInButton();
                 }
                 StartPolling();
@@ -142,6 +138,23 @@ namespace Windit.Views
             {
                 AppLog.LogException("auth", "web_login_inject", ex);
                 FinishLogin(L10n.T("str_login_network"));
+            }
+        }
+
+        /// <summary>Runs one page script, logging its result or its failure.
+        /// Returns the script result (null on failure).</summary>
+        private string TryScript(string tag, string script)
+        {
+            try
+            {
+                string result = Browser.RunScript(script);
+                AppLog.D("auth", tag, "result=" + (result ?? "null"));
+                return result;
+            }
+            catch (Exception ex)
+            {
+                AppLog.LogException("auth", tag, ex);
+                return null;
             }
         }
 
