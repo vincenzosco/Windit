@@ -178,6 +178,10 @@ int WkwpEngine::Init(String^ resourceDirectory, String^ dataDirectory)
     }
     const wchar_t* resources = resourceDirectory == nullptr ? L"" : resourceDirectory->Data();
     const wchar_t* data = dataDirectory == nullptr ? L"" : dataDirectory->Data();
+    // The event thunk runs on engine threads and reads g_callback: publish
+    // the Callback property's sink there BEFORE the engine can emit its
+    // first event, otherwise every event is silently dropped.
+    g_callback = Callback;
     return g_engine.init(resources, data, NativeEvent, nullptr);
 }
 
