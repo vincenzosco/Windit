@@ -12,8 +12,8 @@ namespace Windit.Views
     /// <summary>
     /// Sign-in page. The native form at the top takes username/email and
     /// password; the sign-in itself runs through reddit's real web login flow
-    /// (see WebLoginEngine): a synthetic page in the in-app WebKit view runs
-    /// the real reCAPTCHA widget, and the login form goes to the same endpoint
+    /// (see WebLoginEngine): a sign-in page in the in-app web view runs the
+    /// real reCAPTCHA widget, and the login form goes to the same endpoint
     /// the website uses, over the app's own HTTP stack. No OAuth app
     /// registration is involved.
     ///
@@ -25,7 +25,6 @@ namespace Windit.Views
         private bool _busy;
         private bool _injected;
         private bool _autoSubmit;
-        private bool _crashHandled;
         private DispatcherTimer _poll;
 
         public LoginPage()
@@ -77,7 +76,6 @@ namespace Windit.Views
             }
             _busy = true;
             _injected = false;
-            _crashHandled = false;
             _autoSubmit = username != null;
             LoginButton.IsEnabled = false;
             WebLoginButton.IsEnabled = false;
@@ -91,10 +89,11 @@ namespace Windit.Views
                 // Store the credentials for the fill + login steps.
                 _pendingUser = username;
                 _pendingPass = password;
-                // A synthetic page on a reddit origin: the engine never
-                // downloads reddit's own HTML (its anti-bot layer answers
-                // this browser with a JS challenge that crashes it).
-                Browser.LoadHtml(WebLoginEngine.BuildPageHtml(), WebLoginEngine.PageOrigin);
+                // Opening a reddit page first gives the document a real reddit
+                // origin and cookies; the document itself is replaced below,
+                // so whatever reddit serves (including any anti-bot challenge)
+                // is thrown away.
+                Browser.Navigate(new Uri(WebLoginEngine.PageOrigin, UriKind.Absolute));
             }
             catch (Exception ex)
             {
@@ -107,30 +106,31 @@ namespace Windit.Views
         private string _pendingPass;
         private int _pollCount;
 
-        private void Browser_LoadFinished(object sender, string url)
+        /// <summary>The web view holds a document on the reddit origin:
+        /// replace it with the sign-in page and start the widget.</summary>
+        private void Browser_Navigated(object sender, NavigationEventArgs e)
         {
-            if (!_busy || _injected || string.IsNullOrEmpty(url))
+            if (!_busy || _injected)
             {
                 return;
             }
             _injected = true;
-            AppLog.D("auth", "web_login_page", url.Split('?')[0]);
+            AppLog.D("auth", "web_login_page",
+                e.Uri == null ? "?" : e.Uri.ToString().Split('?')[0]);
             try
             {
                 // Every step is isolated and logged: the last entry before a
                 // failure names the exact call that caused it.
-                TryScript("web_login_ready", "document.readyState || '?'");
+                TryScript("web_login_write", WebLoginEngine.BuildWriteScript());
                 TryScript("web_login_cookies",
                     WebLoginEngine.BuildCookieScript(WebSession.SnapshotCookies()));
                 TryScript("web_login_boot", WebLoginEngine.BuildBootstrapScript());
                 if (_autoSubmit)
                 {
                     // Fill the page form with the typed credentials and press
-                    // its button with a real tap: the widget sees genuine user
-                    // interaction, which its token must carry.
+                    // its button: the widget sees user interaction.
                     TryScript("web_login_fill",
                         WebLoginEngine.BuildSubmitScript(_pendingUser, _pendingPass));
-                    TapSignInButton();
                 }
                 StartPolling();
             }
@@ -147,7 +147,7 @@ namespace Windit.Views
         {
             try
             {
-                string result = Browser.RunScript(script);
+                string result = Browser.InvokeScript("eval", script) as string;
                 AppLog.D("auth", tag, "result=" + (result ?? "null"));
                 return result;
             }
@@ -158,54 +158,13 @@ namespace Windit.Views
             }
         }
 
-        private void Browser_LoadFailed(object sender, string message)
+        private void Browser_NavigationFailed(object sender, NavigationFailedEventArgs e)
         {
-            AppLog.W("auth", "web_login_load_failed", message ?? "unknown");
-            if (_busy)
+            AppLog.W("auth", "web_login_load_failed",
+                e.Uri == null ? "unknown" : e.Uri.ToString());
+            if (_busy && !_injected)
             {
                 FinishLogin(L10n.T("str_login_network"));
-            }
-        }
-
-        private void Browser_PageCrashed(object sender, string message)
-        {
-            AppLog.E("auth", "web_login_crash", message ?? "renderer crashed");
-            if (_crashHandled)
-            {
-                return; // one crash, one report: the engine cascades otherwise
-            }
-            _crashHandled = true;
-            if (_busy)
-            {
-                StopPolling();
-                FinishLogin(L10n.T("str_login_network"));
-            }
-        }
-
-        /// <summary>Presses the page's sign-in button with a real touch tap,
-        /// resolved through the button's own rectangle.</summary>
-        private void TapSignInButton()
-        {
-            try
-            {
-                string rect = Browser.RunScript(
-                    "(function(){var b=document.getElementById('windit_go');" +
-                    "if(!b){return '';}" +
-                    "var r=b.getBoundingClientRect();" +
-                    "return Math.round(r.left+r.width/2)+','+Math.round(r.top+r.height/2);})()");
-                int comma = (rect ?? "").IndexOf(',');
-                int x;
-                int y;
-                if (comma > 0 &&
-                    int.TryParse(rect.Substring(0, comma), out x) &&
-                    int.TryParse(rect.Substring(comma + 1), out y))
-                {
-                    Browser.TapPage(x, y);
-                }
-            }
-            catch (Exception ex)
-            {
-                AppLog.LogException("auth", "web_login_tap", ex);
             }
         }
 
@@ -240,11 +199,11 @@ namespace Windit.Views
             string json;
             try
             {
-                json = Browser.RunScript("window.__winditResult || ''");
+                json = Browser.InvokeScript("eval", "window.__winditResult || ''") as string;
             }
             catch (Exception)
             {
-                // The engine can be briefly busy while loading the widget.
+                // The view can be briefly busy while loading the widget.
                 return;
             }
             _pollCount++;
@@ -269,8 +228,19 @@ namespace Windit.Views
                 string pass = _pendingPass;
                 if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass))
                 {
-                    user = Browser.RunScript("window.__winditValue ? window.__winditValue('windit_user') : ''");
-                    pass = Browser.RunScript("window.__winditValue ? window.__winditValue('windit_pass') : ''");
+                    // Typed inside the page: read the values the page holds.
+                    // Deliberately not logged - a password belongs nowhere.
+                    try
+                    {
+                        user = Browser.InvokeScript("eval",
+                            "window.__winditValue ? window.__winditValue('windit_user') : ''") as string;
+                        pass = Browser.InvokeScript("eval",
+                            "window.__winditValue ? window.__winditValue('windit_pass') : ''") as string;
+                    }
+                    catch (Exception ex)
+                    {
+                        AppLog.LogException("auth", "web_login_read_creds", ex);
+                    }
                 }
                 _pendingUser = null;
                 _pendingPass = null;
@@ -282,14 +252,6 @@ namespace Windit.Views
                     AppLog.I("auth", "login_ok", "web login completed as u/" + name);
                     MessageBox.Show(L10n.Format("str_login_success", name),
                         L10n.T("str_sign_in"), MessageBoxButton.OK);
-                    try
-                    {
-                        Browser.Stop();
-                    }
-                    catch (Exception)
-                    {
-                        // Nothing to stop: leaving the page releases the engine.
-                    }
                     _busy = false;
                     if (NavigationService.CanGoBack)
                     {

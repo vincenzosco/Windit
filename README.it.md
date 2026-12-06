@@ -52,18 +52,8 @@ intermedi: il telefono parla direttamente con reddit.com.
 | 7 temi (alienblue, night, midnight, mint, pony, trees, anonymous) | ✓ | ✓ |
 | Font Windit Sans / Roboto | ✓ | ✓ |
 | Live tile nativa (ShellTile) | ✓ | ✓ |
-| Interfaccia it / en / pl automatica | — | ✓ |
 | Log dettagliati su file (JSONL) | — | ✓ |
 | Log reader desktop | — | ✓ (WPF + ISETool) |
-
-**Va bene per:** usare Reddit da un telefono Windows Phone 8.1, studiare come è
-fatta un'app Silverlight "di una volta", avere log veri su cosa fa il codice.
-
-**Non va bene per:** usarlo come app quotidiana moderna. WP8.1 Silverlight è
-una piattaforma del 2014, l'app non è sullo Store e non è firmata: si installa
-da PC con gli strumenti SDK. E Reddit blocca molte chiamate anonime (403) da
-reti datacenter e da alcune reti domestiche: per leggere e scrivere serve il
-login OAuth con un proprio client id.
 
 ## Installa
 

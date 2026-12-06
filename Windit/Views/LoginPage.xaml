@@ -64,11 +64,11 @@
                        Visibility="Collapsed" />
         </StackPanel>
 
-        <!-- web login: OAuth flow inside the in-app WebKit browser -->
+        <!-- web login: the widget runs in the phone's own web engine -->
         <Grid Grid.Row="2" x:Name="BrowserPanel" Visibility="Collapsed">
-            <controls:WebKitView x:Name="Browser" LoadFinished="Browser_LoadFinished"
-                                 LoadFailed="Browser_LoadFailed"
-                                 PageCrashed="Browser_PageCrashed" />
+            <phone:WebBrowser x:Name="Browser" IsScriptEnabled="True"
+                              Navigated="Browser_Navigated"
+                              NavigationFailed="Browser_NavigationFailed" />
         </Grid>
     </Grid>
 </phone:PhoneApplicationPage>

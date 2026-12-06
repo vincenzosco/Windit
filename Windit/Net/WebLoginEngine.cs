@@ -13,15 +13,16 @@ namespace Windit.Net
     /// Signs in through reddit's real web login, without any OAuth app
     /// registration. Two halves:
     ///
-    /// 1. In-page (the in-app WebKit view): a synthetic page is loaded with a
-    ///    reddit base URL, so the document has a real reddit origin but the
-    ///    engine never downloads reddit's own HTML - which matters, because
-    ///    the anti-bot layer answers old browsers with a JS challenge that
-    ///    crashes the engine. The real reCAPTCHA Enterprise widget runs in
-    ///    that page and issues a token bound to the reddit origin (bare HTTP
-    ///    token requests are refused with "INVALID"; the widget must really
-    ///    execute). The session cookies collected by WebSession are injected
-    ///    so the page context matches the app's web session.
+    /// 1. In-page (the in-app web view): the view first opens a reddit page,
+    ///    then the document is REPLACED by the sign-in page, so the document
+    ///    keeps the reddit origin and cookies but none of reddit's own HTML
+    ///    survives - the anti-bot layer answers old engines with a JS
+    ///    challenge, and the WebKit engine cannot run it. The real reCAPTCHA
+    ///    Enterprise widget runs in the page and issues a token bound to the
+    ///    reddit origin (bare HTTP token requests are refused with "INVALID";
+    ///    the widget must really execute). The session cookies collected by
+    ///    WebSession are injected so the page context matches the app's web
+    ///    session.
     ///
     /// 2. Server side (PostLoginAsync, our own HTTP stack): the login form
     ///    goes to /svc/shreddit/account/login exactly as the website sends it
@@ -31,7 +32,7 @@ namespace Windit.Net
     ///    client id. No tokens to create, no app to register.
     ///
     /// The page reports back through window.__winditResult (a JSON string)
-    /// polled by the caller with WebKitView.RunScript.
+    /// polled by the caller with one eval call.
     /// </summary>
     public static class WebLoginEngine
     {
@@ -205,10 +206,23 @@ namespace Windit.Net
         }
 
         /// <summary>
+        /// JS that replaces whatever the web view downloaded with the sign-in
+        /// page. document.open keeps the document's origin and cookies, so the
+        /// page sits on reddit.com with no trace of reddit's own HTML (or of
+        /// any anti-bot challenge it may have served).
+        /// </summary>
+        public static string BuildWriteScript()
+        {
+            return
+                "(function(){document.open();" +
+                "document.write(" + JsonString(BuildPageHtml()) + ");" +
+                "document.close();return 'ok';})()";
+        }
+
+        /// <summary>
         /// JS that fills the page form with the credentials the user typed into
         /// the app and presses the button. The values are set through real DOM
-        /// input events and the press is delivered as a real touch tap by the
-        /// caller, so the widget sees genuine user interaction.
+        /// input events so the widget sees user interaction.
         /// </summary>
         public static string BuildSubmitScript(string username, string password)
         {
@@ -217,6 +231,8 @@ namespace Windit.Net
                 "  if (!window.__winditBoot) { return 'not-ready'; }" +
                 "  window.__winditSet(" + JsonString(username ?? "") + ", " +
                     JsonString(password ?? "") + ");" +
+                "  var go = document.getElementById('windit_go');" +
+                "  if (go) { go.click(); }" +
                 "  return 'ok';" +
                 "})();";
         }

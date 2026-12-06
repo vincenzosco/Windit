@@ -55,15 +55,6 @@ server: the phone talks to reddit.com directly.
 | Detailed file logs (JSONL) | — | ✓ |
 | Desktop log reader | — | ✓ (WPF + ISETool) |
 
-**Good for:** using Reddit from a Windows Phone 8.1 device, studying how a
-classic Silverlight app is built, getting real logs of what the code does.
-
-**Not for:** daily driving as a modern app. WP8.1 Silverlight is a 2014
-platform, the app is not in the Store and not code-signed: you deploy it from a
-PC with the SDK tools. And Reddit blocks many anonymous calls (403) from
-datacenter and some home networks: reading and writing needs OAuth login with
-your own client id.
-
 ## Install
 
 You need Windows, Visual Studio 2013 (or MSBuild 12.0) and the Windows Phone

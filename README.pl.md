@@ -53,19 +53,8 @@ reddit.com.
 | 7 motywów (alienblue, night, midnight, mint, pony, trees, anonymous) | ✓ | ✓ |
 | Fonty Windit Sans / Roboto | ✓ | ✓ |
 | Natywny kafelek na żywo (ShellTile) | ✓ | ✓ |
-| Automatyczny interfejs it / en / pl | — | ✓ |
 | Szczegółowe logi do pliku (JSONL) | — | ✓ |
 | Desktopowy czytnik logów | — | ✓ (WPF + ISETool) |
-
-**Dobre do:** korzystania z Reddit na telefonie z Windows Phone 8.1, nauki
-budowy klasycznej aplikacji Silverlight, zobaczenia prawdziwych logów tego, co
-robi kod.
-
-**Nie do:** codziennego użytku jako nowoczesna aplikacja. WP8.1 Silverlight to
-platforma z 2014 roku, aplikacja nie jest w Sklepie i nie jest podpisana:
-instaluje się ją z PC narzędziami SDK. A Reddit blokuje wiele anonimowych
-wywołań (403) z sieci datacenter i niektórych sieci domowych: do czytania i
-pisania potrzebne jest logowanie OAuth z własnym client id.
 
 ## Instalacja
 
