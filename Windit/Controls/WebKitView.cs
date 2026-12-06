@@ -52,6 +52,8 @@ namespace Windit.Controls
         public event EventHandler<string> LoadStarted;
         /// <summary>Raised on load errors. Argument: the error description.</summary>
         public event EventHandler<string> LoadFailed;
+        /// <summary>The renderer process crashed (the view is unusable).</summary>
+        public event EventHandler<string> PageCrashed;
         /// <summary>Raised when the document title changes.</summary>
         public event EventHandler<string> TitleChanged;
 
@@ -276,6 +278,10 @@ namespace Windit.Controls
 
                 case Wkwp.EventPageCrashed:
                     AppLog.E("net", "webkit_crash", "web engine process crashed");
+                    if (PageCrashed != null)
+                    {
+                        PageCrashed(this, message ?? "renderer crashed");
+                    }
                     break;
             }
         }

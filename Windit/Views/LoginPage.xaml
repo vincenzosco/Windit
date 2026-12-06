@@ -67,7 +67,8 @@
         <!-- web login: OAuth flow inside the in-app WebKit browser -->
         <Grid Grid.Row="2" x:Name="BrowserPanel" Visibility="Collapsed">
             <controls:WebKitView x:Name="Browser" LoadFinished="Browser_LoadFinished"
-                                 LoadFailed="Browser_LoadFailed" />
+                                 LoadFailed="Browser_LoadFailed"
+                                 PageCrashed="Browser_PageCrashed" />
         </Grid>
     </Grid>
 </phone:PhoneApplicationPage>

@@ -99,6 +99,7 @@ namespace Windit.Views
 
         private string _pendingUser;
         private string _pendingPass;
+        private int _pollCount;
 
         private void Browser_LoadFinished(object sender, string url)
         {
@@ -110,10 +111,16 @@ namespace Windit.Views
             AppLog.D("auth", "web_login_page", url.Split('?')[0]);
             try
             {
-                Browser.RunScript(WebLoginEngine.BuildBootstrapScript());
+                // Every step is logged: if the renderer dies, the last entry
+                // names the exact call that triggered it.
+                string ready = Browser.RunScript("document.readyState || '?'");
+                AppLog.D("auth", "web_login_ready", ready ?? "null");
+                string boot = Browser.RunScript(WebLoginEngine.BuildBootstrapScript());
+                AppLog.D("auth", "web_login_boot", "result=" + (boot ?? "null"));
                 if (_autoSubmit)
                 {
-                    Browser.RunScript(WebLoginEngine.BuildSubmitScript(_pendingUser, _pendingPass));
+                    string sent = Browser.RunScript(WebLoginEngine.BuildSubmitScript(_pendingUser, _pendingPass));
+                    AppLog.D("auth", "web_login_submit", "result=" + (sent ?? "null"));
                     _pendingUser = null;
                     _pendingPass = null;
                 }
@@ -135,11 +142,22 @@ namespace Windit.Views
             }
         }
 
+        private void Browser_PageCrashed(object sender, string message)
+        {
+            AppLog.E("auth", "web_login_crash", message ?? "renderer crashed");
+            if (_busy)
+            {
+                StopPolling();
+                FinishLogin(L10n.T("str_login_network"));
+            }
+        }
+
         // ------------------------------------------------------------ polling
 
         private void StartPolling()
         {
             StopPolling();
+            _pollCount = 0;
             _poll = new DispatcherTimer();
             _poll.Interval = TimeSpan.FromMilliseconds(1200);
             _poll.Tick += Poll_Tick;
@@ -171,6 +189,13 @@ namespace Windit.Views
             {
                 // The engine can be briefly busy while loading the widget.
                 return;
+            }
+            _pollCount++;
+            if (_pollCount % 4 == 1)
+            {
+                // Sparse heartbeat: enough to see how far the page got.
+                AppLog.D("auth", "web_login_poll", "n=" + _pollCount +
+                    " result.len=" + (json == null ? -1 : json.Length));
             }
             WebLoginEngine.Result result = WebLoginEngine.ParseResult(json);
             if (result == null)
