@@ -41,7 +41,7 @@ namespace Windit.Net
         /// <summary>Scopes the API token is asked for (the set the Android
         /// app uses).</summary>
         private const string Scopes =
-            "identity read edit vote save subscribe report mysubwindits history submit";
+            "identity read edit vote save subscribe report mysubreddits history submit";
 
         private const string LoginPostUrl =
             "https://www.reddit.com/svc/shreddit/account/login";
@@ -96,7 +96,8 @@ namespace Windit.Net
                 WebSession.AuthResult reply =
                     await WebSession.PostFormAsync(LoginPostUrl, form.ToString());
                 AppLog.D("auth", "web_login_post", "status=" + reply.Status +
-                    " body.len=" + (reply.Body == null ? 0 : reply.Body.Length));
+                    " body.len=" + (reply.Body == null ? 0 : reply.Body.Length) +
+                    " body=" + Head(reply.Body));
 
                 if (!reply.Success)
                 {
@@ -109,7 +110,8 @@ namespace Windit.Net
                 string scopesJson = BuildScopesJson();
                 WebSession.AuthResult exchanged = await WebSession.PostAuthAsync(
                     TokenUrl, scopesJson, "Basic " + ClientBasic);
-                AppLog.D("auth", "web_login_token", "status=" + exchanged.Status);
+                AppLog.D("auth", "web_login_token", "status=" + exchanged.Status +
+                    " body=" + Head(exchanged.Body));
                 string token = ExtractJsonString(exchanged.Body, "access_token");
                 if (string.IsNullOrEmpty(token))
                 {
@@ -193,6 +195,16 @@ namespace Windit.Net
                 sb.Append(JsonString(parts[i]));
             }
             return sb.Append("]}").ToString();
+        }
+
+        /// <summary>Short head of a response body for logging.</summary>
+        private static string Head(string body)
+        {
+            if (string.IsNullOrEmpty(body))
+            {
+                return "";
+            }
+            return body.Length <= 220 ? body : body.Substring(0, 220) + "...";
         }
 
         /// <summary>First string value for a key in a flat-ish JSON body.</summary>
