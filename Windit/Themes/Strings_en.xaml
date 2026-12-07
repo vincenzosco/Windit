@@ -100,6 +100,7 @@ Study project: not affiliated with Windit Inc.</sys:String>
     <sys:String x:Key="str_login_code_hint">On the PC open tools/pc-login/index.html in a browser, press "Generate code" and paste the code here within 2 minutes. The PC only solves the captcha; the credentials stay on the phone.</sys:String>
     <sys:String x:Key="str_login_code_missing">Paste the captcha code generated on the PC.</sys:String>
     <sys:String x:Key="str_login_paste">Paste</sys:String>
+    <sys:String x:Key="str_login_clipboard_empty">The clipboard is empty or busy. Copy the code again and retry.</sys:String>
     <sys:String x:Key="str_login_user_label">username or e-mail</sys:String>
     <sys:String x:Key="str_login_pass_label">password</sys:String>
     <sys:String x:Key="str_login_button">sign in</sys:String>

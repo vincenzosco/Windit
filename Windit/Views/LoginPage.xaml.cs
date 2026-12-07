@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.IsolatedStorage;
 using System.Windows;
 using System.Windows.Navigation;
+using System.Windows.Threading;
 using Microsoft.Phone.Controls;
 using Windit.Json;
 using Windit.Logging;
@@ -238,29 +239,64 @@ namespace Windit.Views
             return L10n.Format("str_login_failed", code ?? "?");
         }
 
-        // Fills the code box with the clipboard text. The phone's long-press
-        // paste menu is not reliable inside this form, so the app offers an
-        // explicit Paste button instead.
+        // Fills the code box with the clipboard text. On WP8.1 the clipboard
+        // is often still owned by the on-screen keyboard at the moment the
+        // button is tapped, so the read is retried a few times over the next
+        // couple of seconds instead of failing once and giving up.
+        private DispatcherTimer _pasteRetry;
+        private int _pasteTries;
+
         private void Paste_Click(object sender, RoutedEventArgs e)
+        {
+            // Leave the text boxes so the on-screen keyboard dismisses and
+            // releases the clipboard.
+            try { PasteButton.Focus(); } catch { }
+            _pasteTries = 0;
+            TryPasteFromClipboard();
+        }
+
+        private void TryPasteFromClipboard()
         {
             try
             {
-                string text = Clipboard.GetText();
-                if (!string.IsNullOrEmpty(text))
+                if (Clipboard.ContainsText())
                 {
-                    CodeBox.Text = text.Trim();
-                    AppLog.I("auth", "login_paste", "clipboard pasted into the code box");
+                    string text = Clipboard.GetText();
+                    if (!string.IsNullOrEmpty(text))
+                    {
+                        CodeBox.Text = text.Trim();
+                        AppLog.I("auth", "login_paste", "clipboard pasted into the code box");
+                        StopPasteRetry();
+                        return;
+                    }
                 }
-                else
-                {
-                    ShowStatus(L10n.T("str_login_code_missing"));
-                }
+                AppLog.W("auth", "login_paste", "clipboard has no text (try " + (_pasteTries + 1) + ")");
             }
             catch (Exception ex)
             {
-                AppLog.W("auth", "login_paste", "clipboard unavailable: " + ex.Message);
-                ShowStatus(L10n.T("str_login_code_missing"));
+                AppLog.W("auth", "login_paste", "clipboard read failed (try " + (_pasteTries + 1) + "): " + ex.Message);
             }
+
+            _pasteTries++;
+            if (_pasteTries < 4)
+            {
+                if (_pasteRetry == null)
+                {
+                    _pasteRetry = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                    _pasteRetry.Tick += (s, a) => TryPasteFromClipboard();
+                }
+                _pasteRetry.Start();
+            }
+            else
+            {
+                StopPasteRetry();
+                ShowStatus(L10n.T("str_login_clipboard_empty"));
+            }
+        }
+
+        private void StopPasteRetry()
+        {
+            if (_pasteRetry != null) { _pasteRetry.Stop(); }
         }
 
         private void FinishLogin(string message)
