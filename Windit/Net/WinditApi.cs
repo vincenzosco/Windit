@@ -20,7 +20,10 @@ namespace Windit.Net
 
         private static string Base
         {
-            get { return AuthService.HasToken ? "https://oauth.reddit.com" : "https://www.reddit.com"; }
+            // Always the web host: the WAF answers 403 to oauth.reddit.com
+            // with Bearer auth from this network, while www.reddit.com
+            // *.json with the web session cookie returns the logged-in view.
+            get { return "https://www.reddit.com"; }
         }
 
         // ------------------------------------------------------------ feeds

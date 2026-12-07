@@ -342,17 +342,25 @@ namespace Windit.Net
         {
             try
             {
-                HttpResult result = await HttpService.GetAsync("https://oauth.reddit.com/api/v1/me", AuthHeaders());
+                HttpResult result = await HttpService.GetAsync("https://www.reddit.com/api/me.json", AuthHeaders());
                 if (result.IsSuccess)
                 {
                     object parsed = MiniJson.Parse(result.Body);
-                    string name = J.Str(parsed, "name", null);
+                    string name = J.Str(parsed, "data.name", null);
                     if (!string.IsNullOrEmpty(name))
                     {
                         IsolatedStorageSettings.ApplicationSettings[KeyUsername] = name;
                         IsolatedStorageSettings.ApplicationSettings.Save();
                         AppLog.I("auth", "identity", "logged in as u/" + name);
                     }
+                    else
+                    {
+                        AppLog.W("auth", "identity", "me.json has no data.name");
+                    }
+                }
+                else
+                {
+                    AppLog.W("auth", "identity", "me.json status " + result.Status);
                 }
             }
             catch (Exception ex)
@@ -361,10 +369,22 @@ namespace Windit.Net
             }
         }
 
-        /// <summary>Headers that authenticate a call when a token is available.</summary>
+        /// <summary>Headers that authenticate a call when a login is
+        /// available. The web session cookie is the real credential: the WAF
+        /// answers 403 to Bearer-authenticated API calls from this network,
+        /// while cookie-authenticated www.reddit.com calls work and return the
+        /// logged-in view.</summary>
         public static Dictionary<string, string> AuthHeaders()
         {
             var headers = new Dictionary<string, string>();
+            string session = null;
+            try { session = WebSession.GetCookie("reddit_session"); }
+            catch (Exception) { }
+            if (!string.IsNullOrEmpty(session))
+            {
+                headers["Cookie"] = "reddit_session=" + session;
+                return headers;
+            }
             string token = AccessToken;
             if (!string.IsNullOrEmpty(token))
             {

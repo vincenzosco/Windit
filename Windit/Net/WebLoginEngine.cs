@@ -124,9 +124,32 @@ namespace Windit.Net
                     return outcome;
                 }
 
-                // Account name: the API reads it from the same session.
+                // Account name: read it from the same web session. The reply
+                // nests it under data.name; data.subreddit carries the profile
+                // display name as a second chance.
                 string me = await WebSession.RawAsync(MeUrl, null);
-                string name = ExtractJsonString(me, "name");
+                AppLog.D("auth", "me_fetch", "len=" + (me == null ? 0 : me.Length) +
+                    " head=" + Head(me));
+                string name = null;
+                try
+                {
+                    object parsed = MiniJson.Parse(me ?? "");
+                    name = J.Str(parsed, "data.name", null);
+                    if (string.IsNullOrEmpty(name))
+                    {
+                        string prefixed = J.Str(parsed, "data.subreddit.display_name_prefixed", null);
+                        if (!string.IsNullOrEmpty(prefixed))
+                        {
+                            name = prefixed.StartsWith("u/", StringComparison.OrdinalIgnoreCase)
+                                ? prefixed.Substring(2)
+                                : prefixed;
+                        }
+                    }
+                }
+                catch (Exception meEx)
+                {
+                    AppLog.W("auth", "me_fetch", "parse failed: " + meEx.Message);
+                }
                 if (string.IsNullOrEmpty(name))
                 {
                     name = username;
@@ -197,14 +220,29 @@ namespace Windit.Net
             return sb.Append("]}").ToString();
         }
 
-        /// <summary>Short head of a response body for logging.</summary>
+        /// <summary>Short head of a response body for logging, with any
+        /// credential values replaced by *** first.</summary>
         private static string Head(string body)
         {
             if (string.IsNullOrEmpty(body))
             {
                 return "";
             }
-            return body.Length <= 220 ? body : body.Substring(0, 220) + "...";
+            string s = body.Length <= 220 ? body : body.Substring(0, 220) + "...";
+            foreach (string key in new[] { "\"access_token\":\"", "\"refresh_token\":\"", "\"token\":\"" })
+            {
+                int i = s.IndexOf(key, StringComparison.Ordinal);
+                if (i >= 0)
+                {
+                    int v = i + key.Length;
+                    int end = s.IndexOf('"', v);
+                    if (end > v)
+                    {
+                        s = s.Substring(0, v) + "***" + s.Substring(end);
+                    }
+                }
+            }
+            return s;
         }
 
         /// <summary>First string value for a key in a flat-ish JSON body.</summary>
