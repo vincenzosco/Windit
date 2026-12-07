@@ -93,13 +93,12 @@ mostra anche il mirror dei log (`[WinditLog]`).
 ## Usala
 
 1. Avvia Windit dalla Start del telefono.
-2. Sul PC apri `tools/pc-login/index.html` in un browser e trascina il pulsante
-   **Windit — generatore di codice** nella barra dei segnalibri (una volta).
-3. Apri `https://www.reddit.com/robots.txt` in quel browser e clicca il
-   segnalibro: un browser vero conia il codice captcha che il login di reddit
-   richiede (il reCAPTCHA di Google non gira più su nessun motore Windows
-   Phone).
-4. Nella pagina *accedi* di Windit: incolla il codice, digita username/email e
+2. Sul PC apri `tools/pc-login/index.html` in un browser e segui i tre passaggi
+   indicati: apri `reddit.com/robots.txt` in una scheda, copia lo script
+   generatore e incollalo nella console del browser (F12 → Console → Ctrl+V →
+   Invio), poi copia il codice generato. Per usi ripetuti la stessa pagina
+   offre un segnalibro monouso al posto della console.
+3. Nella pagina *accedi* di Windit: incolla il codice, digita username/email e
    password, premi *accedi*. La password non lascia mai il telefono — è l'app a
    inviare il login, esattamente come fa il sito di reddit. Nessuna
    registrazione dell'app, nessun client id.

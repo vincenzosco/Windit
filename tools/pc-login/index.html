@@ -12,19 +12,34 @@
   h2 { font-size: 18px; margin: 28px 0 8px; }
   p  { margin: 10px 0; }
   .sub { color: #5f6368; font-size: 14px; }
-  ol { padding-left: 22px; }
-  li { margin: 8px 0; }
+  .step { display: flex; gap: 12px; align-items: flex-start;
+          border: 1px solid #e6e8ea; border-radius: 8px;
+          padding: 14px 16px; margin: 12px 0; }
+  .num { flex: 0 0 28px; height: 28px; border-radius: 50%;
+         background: #0079d3; color: #fff; text-align: center;
+         line-height: 28px; font-weight: 600; }
+  .step .body { flex: 1; }
+  .step h3 { font-size: 15px; margin: 2px 0 4px; }
+  .step p { margin: 4px 0; font-size: 14px; color: #444; }
+  button, .btn { display: inline-block; margin: 6px 0; padding: 10px 16px;
+        background: #0079d3; color: #fff; border: 0; border-radius: 4px;
+        font-size: 15px; cursor: pointer; text-decoration: none; }
+  button.alt, .btn.alt { background: #fff; color: #0079d3;
+        border: 1px solid #0079d3; }
   code { background: #f2f3f5; padding: 1px 5px; border-radius: 3px;
          font: 13px/1.4 Consolas, monospace; }
-  .bm { display: inline-block; margin: 10px 0; padding: 12px 18px;
-        background: #0079d3; color: #fff; border-radius: 4px;
-        font-size: 16px; text-decoration: none; }
+  pre { background: #f2f3f5; padding: 10px 12px; border-radius: 4px;
+        font: 11px/1.45 Consolas, monospace; overflow-x: auto;
+        max-height: 180px; }
+  details summary { cursor: pointer; font-size: 14px; color: #0079d3; }
   .note { border-left: 4px solid #0079d3; background: #f2f7fb;
           padding: 10px 14px; border-radius: 0 4px 4px 0; font-size: 14px; }
   .warn { border-left-color: #ea0027; background: #fdf2f4; }
   .lang { margin-top: 34px; border-top: 1px solid #eaeaea; padding-top: 8px; }
   .lang h2 { font-size: 16px; color: #5f6368; }
   .lang p, .lang li { font-size: 14px; color: #444; }
+  ol.tight { padding-left: 22px; }
+  ol.tight li { margin: 6px 0; }
 </style>
 </head>
 <body>
@@ -39,34 +54,67 @@
   step: a real browser on your PC mints the code, the phone does everything
   else. <strong>Your password never leaves the phone.</strong></p>
 
-  <h2>Install the button (once)</h2>
-  <p>Drag this link to your browser's bookmarks bar:</p>
-  <p><a class="bm" id="bookmarklet" href="javascript:void(0)">Windit — generate code</a></p>
+  <div class="step">
+    <div class="num">1</div>
+    <div class="body">
+      <h3>Open a reddit page</h3>
+      <p><a href="https://www.reddit.com/robots.txt" target="_blank"
+            rel="noopener">https://www.reddit.com/robots.txt</a>
+         opens in a new tab. Keep that tab for step 2.</p>
+    </div>
+  </div>
 
-  <h2>Each sign-in</h2>
-  <ol>
-    <li>Open <code>https://www.reddit.com/robots.txt</code> in this browser.</li>
-    <li>Click the <strong>Windit — generate code</strong> bookmark. The page
-        turns into the code generator.</li>
-    <li>Press <em>Generate</em> if the code does not appear by itself, solve
-        the check if one shows up, then copy the code.</li>
-    <li>In the Windit app: paste the code into
-        <em>Captcha code from the PC</em>, type your username and password,
-        tap <em>Sign in</em>. Do it within 2 minutes — codes expire.</li>
+  <div class="step">
+    <div class="num">2</div>
+    <div class="body">
+      <h3>Copy the generator script and run it there</h3>
+      <p><button id="copybtn">Copy the script</button></p>
+      <p>In the reddit tab: press <strong>F12</strong> (developer tools),
+         click <em>Console</em>, paste with <strong>Ctrl+V</strong> and press
+         <strong>Enter</strong>. The page turns into the Windit code
+         generator.</p>
+      <details>
+        <summary>Show the script</summary>
+        <pre id="scriptview"></pre>
+      </details>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">3</div>
+    <div class="body">
+      <h3>Copy the code into the app</h3>
+      <p>Press <em>Generate</em> if the code does not appear by itself, solve
+         the check if one shows up, copy the code and paste it into
+         <em>Captcha code from the PC</em> in Windit — together with your
+         username and password. Do it within 2 minutes: codes expire.</p>
+    </div>
+  </div>
+
+  <h2>For repeated use: a bookmark</h2>
+  <p>Instead of steps 1–2 you can keep a one-click bookmark.
+     <strong>Drag this link</strong> (drag, don't click) to your browser's
+     bookmarks bar:</p>
+  <p><a class="btn alt" id="bookmarklet" href="javascript:void(0)">Windit — generate code</a></p>
+  <ol class="tight">
+    <li>Open <code>https://www.reddit.com/robots.txt</code>.</li>
+    <li>Click the bookmark. The page turns into the code generator.</li>
   </ol>
 
   <div class="note">
     The code is a one-time reCAPTCHA token tied to
     <code>https://www.reddit.com</code>, not to your computer. It is not a
-    password and it stops working after one use or two minutes.
+    password and it stops working after one use or two minutes. It never
+    contains your account credentials.
   </div>
 
   <h2>Tips</h2>
   <ul>
-    <li>If the bookmark opens reddit but nothing appears, click the bookmark
-        once more — the first click only moves to the right page.</li>
+    <li>If clicking the bookmark shows a message about clicking again: the
+        script opened the reddit page for you — click the bookmark once more
+        on the new tab.</li>
     <li>Already signed in to reddit in this browser? The code works the same;
-        the bookmarklet never reads your session.</li>
+        the script never reads your session.</li>
     <li>Deploying over USB? Instead of pasting, save the code as
         <code>pc_login.txt</code> in the app's isolated storage with ISETool:
         the app picks it up on the login page.</li>
@@ -79,15 +127,20 @@
     gira più su nessun motore dei Windows Phone: questa pagina crea il codice
     con un browser vero sul PC, il telefono fa tutto il resto.
     <strong>La password non lascia mai il telefono.</strong></p>
-    <ol>
-      <li>Trascina il pulsante qui sopra nella barra dei segnalibri (una volta).</li>
-      <li>Apri <code>https://www.reddit.com/robots.txt</code> e clicca il
-          segnalibro.</li>
-      <li>Premi <em>Genera</em>, risolvi la verifica se compare, copia il codice.</li>
+    <ol class="tight">
+      <li>Apri <a href="https://www.reddit.com/robots.txt" target="_blank"
+          rel="noopener">reddit.com/robots.txt</a> in una nuova scheda.</li>
+      <li>Premi <em>Copia lo script</em>, poi in quella scheda premi
+          <strong>F12</strong>, vai su <em>Console</em>, incolla con
+          <strong>Ctrl+V</strong> e premi <strong>Invio</strong>.</li>
+      <li>Premi <em>Genera</em>, risolvi la verifica se compare, copia il
+          codice.</li>
       <li>Incolla il codice in Windit nel campo
           <em>Codice captcha dal PC</em>, digita username e password e premi
           <em>Accedi</em> — entro 2 minuti.</li>
     </ol>
+    <p>Ripetizioni veloci: trascina il link "Windit — generate code" nella
+    barra dei segnalibri e, su robots.txt, clicca il segnalibro.</p>
   </div>
 
   <div class="lang" id="pl">
@@ -97,30 +150,34 @@
     w żadnej przeglądarce Windows Phone: ta strona generuje kod w prawdziwej
     przeglądarce na komputerze, a telefon robi resztę.
     <strong>Hasło nigdy nie opuszcza telefonu.</strong></p>
-    <ol>
-      <li>Przeciągnij przycisk powyżej na pasek zakładek (raz).</li>
-      <li>Otwórz <code>https://www.reddit.com/robots.txt</code> i kliknij
-          zakładkę.</li>
+    <ol class="tight">
+      <li>Otwórz <a href="https://www.reddit.com/robots.txt" target="_blank"
+          rel="noopener">reddit.com/robots.txt</a> w nowej karcie.</li>
+      <li>Naciśnij <em>Kopiuj skrypt</em>, potem w tej karcie naciśnij
+          <strong>F12</strong>, przejdź do <em>Console</em>, wklej
+          <strong>Ctrl+V</strong> i naciśnij <strong>Enter</strong>.</li>
       <li>Naciśnij <em>Generuj</em>, rozwiąż weryfikację, jeśli się pojawi,
           skopiuj kod.</li>
       <li>Wklej kod w Windit w polu <em>Kod captcha z komputera</em>, wpisz
           nazwę użytkownika i hasło, naciśnij <em>Zaloguj się</em> — w ciągu
           2 minut.</li>
     </ol>
+    <p>Przy powtarzalnym użyciu: przeciągnij link „Windit — generate code”
+    na pasek zakładek i klikaj zakładkę na robots.txt.</p>
   </div>
 
 </div>
 
-<!-- The bookmarklet body. Kept as plain text and URL-encoded into the link
-     above, so quotes and markup survive the trip into a bookmark. -->
+<!-- The generator body. Shared by the copy button (console paste) and the
+     bookmark link; kept as plain text so quotes and markup survive. -->
 <script type="text/plain" id="bm-src">
 (function () {
   var KEY = '6LfirrMoAAAAAHZOipvza4kpp_VtTwLNuXVwURNQ';
   var ACT = 'v1/web/login_with_password';
   function q(id) { return document.getElementById(id); }
   if (location.origin !== 'https://www.reddit.com') {
-    location.href = 'https://www.reddit.com/robots.txt?windit=1';
-    alert('Windit: click the bookmark again on the reddit page.');
+    window.open('https://www.reddit.com/robots.txt', '_blank');
+    alert('Windit: a reddit tab was opened. Click the bookmark / paste the script again there.');
     return;
   }
   document.open();
@@ -181,7 +238,32 @@
 <script>
   (function () {
     var src = document.getElementById('bm-src').textContent.replace(/^\s+|\s+$/g, '');
+    document.getElementById('scriptview').textContent = src;
     document.getElementById('bookmarklet').href = 'javascript:' + encodeURIComponent(src);
+
+    function flash(btn, text) {
+      var old = btn.textContent;
+      btn.textContent = text;
+      setTimeout(function () { btn.textContent = old; }, 1600);
+    }
+    document.getElementById('copybtn').onclick = function () {
+      var done = function () { flash(this, 'Copied!'); }.bind(this);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(src).then(done, function () { fallback(); });
+      } else {
+        fallback();
+      }
+      var self = this;
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = src;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        done.call(self);
+      }
+    };
   })();
 </script>
 </body>
