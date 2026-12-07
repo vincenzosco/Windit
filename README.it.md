@@ -98,10 +98,11 @@ mostra anche il mirror dei log (`[WinditLog]`).
    generatore e incollalo nella console del browser (F12 → Console → Ctrl+V →
    Invio), poi copia il codice generato. Per usi ripetuti la stessa pagina
    offre un segnalibro monouso al posto della console.
-3. Nella pagina *accedi* di Windit: incolla il codice, digita username/email e
-   password, premi *accedi*. La password non lascia mai il telefono — è l'app a
-   inviare il login, esattamente come fa il sito di reddit. Nessuna
-   registrazione dell'app, nessun client id.
+3. Nella pagina *accedi* di Windit: incolla il codice (oppure premi *carica
+   codice dal file* per leggerlo da un file `.txt` nella cartella Download),
+   digita username/email e password, premi *accedi*. La password non lascia
+   mai il telefono — è l'app a inviare il login, esattamente come fa il sito
+   di reddit. Nessuna registrazione dell'app, nessun client id.
 
 Consigli:
 - I codici scadono dopo due minuti e un solo uso: genera un codice fresco ogni

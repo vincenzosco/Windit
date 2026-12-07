@@ -164,6 +164,7 @@ namespace Windit
         private void Application_Launching(object sender, LaunchingEventArgs e)
         {
             AppLog.I("app", "launching", "application launching");
+            RegisterContractHandler();
         }
 
         private void Application_Activated(object sender, ActivatedEventArgs e)
@@ -178,6 +179,32 @@ namespace Windit
                 AppLog.I("app", "tombstone_restore", "tombstoned instance restored, " + keys + " state values preserved");
             }
             SettingsService.ApplyToRuntime();
+            RegisterContractHandler();
+        }
+
+        // The native file picker suspends the app and delivers the picked file
+        // through this contract event (WP8.1 Silverlight continuation pattern:
+        // Application_Activated never sees the picker result on Silverlight).
+        private void RegisterContractHandler()
+        {
+            var service = Microsoft.Phone.Shell.PhoneApplicationService.Current;
+            service.ContractActivated -= Application_ContractActivated;
+            service.ContractActivated += Application_ContractActivated;
+        }
+
+        private void Application_ContractActivated(object sender,
+            Windows.ApplicationModel.Activation.IActivatedEventArgs e)
+        {
+            var picked = e as Windows.ApplicationModel.Activation.FileOpenPickerContinuationEventArgs;
+            if (picked != null)
+            {
+                Views.LoginPage.PendingPickerResult = picked;
+                AppLog.I("app", "picker_continuation", "file picker result received");
+            }
+            else
+            {
+                AppLog.I("app", "picker_continuation", "contract activation ignored, kind=" + e.Kind);
+            }
         }
 
         private void Application_Deactivated(object sender, DeactivatedEventArgs e)

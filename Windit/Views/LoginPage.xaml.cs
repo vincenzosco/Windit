@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.IsolatedStorage;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Navigation;
-using System.Windows.Threading;
 using Microsoft.Phone.Controls;
 using Windit.Json;
 using Windit.Logging;
@@ -33,6 +33,12 @@ namespace Windit.Views
         /// into (over USB) instead of the user pasting it.</summary>
         private const string DropFileName = "pc_login.txt";
 
+        /// <summary>File the user picked in the native picker, handed over by
+        /// Application_Activated when the app resumes (WP8.1 continuation).
+        /// The picker suspends the app, so the result cannot come back as the
+        /// return value of the call.</summary>
+        public static Windows.ApplicationModel.Activation.FileOpenPickerContinuationEventArgs PendingPickerResult;
+
         private bool _busy;
 
         public LoginPage()
@@ -46,6 +52,7 @@ namespace Windit.Views
             base.OnNavigatedTo(e);
             AppLog.LogNavigation("LoginPage", NavigationService.CurrentSource.ToString());
             TryAdoptDroppedCode();
+            TryConsumePickerResult();
         }
 
         // ------------------------------------------------------------ entries
@@ -174,26 +181,7 @@ namespace Windit.Views
                     {
                         return;
                     }
-                    if (WebLoginEngine.IsAccessToken(code))
-                    {
-                        _busy = true;
-                        LoginButton.IsEnabled = false;
-                        ShowStatus(L10n.T("str_logging_in"));
-                        AdoptTokenAsync(code).ContinueWith(t =>
-                            Dispatcher.BeginInvoke(new Action(() =>
-                            {
-                                if (t.IsFaulted)
-                                {
-                                    AppLog.LogException("auth", "pc_code_adopt",
-                                        t.Exception == null ? new Exception("unknown") : t.Exception);
-                                    FinishLogin(L10n.T("str_login_network"));
-                                }
-                            })));
-                    }
-                    else
-                    {
-                        CodeBox.Text = code;
-                    }
+                    AdoptCodeText(code, "dropped file");
                 }
             }
             catch (Exception ex)
@@ -239,64 +227,204 @@ namespace Windit.Views
             return L10n.Format("str_login_failed", code ?? "?");
         }
 
-        // Fills the code box with the clipboard text. On WP8.1 the clipboard
-        // is often still owned by the on-screen keyboard at the moment the
-        // button is tapped, so the read is retried a few times over the next
-        // couple of seconds instead of failing once and giving up.
-        private DispatcherTimer _pasteRetry;
-        private int _pasteTries;
+        // ------------------------------------------------------------ paste evidence
 
-        private void Paste_Click(object sender, RoutedEventArgs e)
+        // The code box is a plain native TextBox: the phone's own paste
+        // (long-press menu and the keyboard suggestion) works on it. These
+        // handlers only record what actually lands in the box and what the
+        // phone clipboard really contains, so pasting can be verified from
+        // the logs instead of guessed at.
+        private void Code_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
         {
-            // Leave the text boxes so the on-screen keyboard dismisses and
-            // releases the clipboard.
-            try { PasteButton.Focus(); } catch { }
-            _pasteTries = 0;
-            TryPasteFromClipboard();
+            AppLog.I("auth", "code_box_changed", "code box text changed, len=" +
+                (CodeBox.Text == null ? 0 : CodeBox.Text.Length));
         }
 
-        private void TryPasteFromClipboard()
+        private void Code_GotFocus(object sender, RoutedEventArgs e)
         {
+            string probe;
             try
             {
-                if (Clipboard.ContainsText())
-                {
-                    string text = Clipboard.GetText();
-                    if (!string.IsNullOrEmpty(text))
-                    {
-                        CodeBox.Text = text.Trim();
-                        AppLog.I("auth", "login_paste", "clipboard pasted into the code box");
-                        StopPasteRetry();
-                        return;
-                    }
-                }
-                AppLog.W("auth", "login_paste", "clipboard has no text (try " + (_pasteTries + 1) + ")");
+                bool has = Clipboard.ContainsText();
+                string text = null;
+                string getText = "";
+                try { text = Clipboard.GetText(); }
+                catch (Exception ex) { getText = " gettext_threw=" + ex.Message; }
+                probe = "contains=" + has +
+                    (text == null ? "" : " gettext_len=" + text.Length) + getText;
             }
             catch (Exception ex)
             {
-                AppLog.W("auth", "login_paste", "clipboard read failed (try " + (_pasteTries + 1) + "): " + ex.Message);
+                probe = "probe_threw=" + ex.Message;
             }
+            AppLog.I("auth", "code_box_focus", "clipboard probe: " + probe);
+        }
 
-            _pasteTries++;
-            if (_pasteTries < 4)
+        // ------------------------------------------------------------ code file
+
+        /// <summary>Fills the code box (or adopts an access token) with a code
+        /// string that arrived from a file, and seeds the phone clipboard so
+        /// the keyboard's own paste carries it too.</summary>
+        private void AdoptCodeText(string code, string source)
+        {
+            code = (code ?? "").Trim();
+            AppLog.I("auth", "code_load", source + " code len=" + code.Length);
+            if (code.Length == 0)
             {
-                if (_pasteRetry == null)
-                {
-                    _pasteRetry = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-                    _pasteRetry.Tick += (s, a) => TryPasteFromClipboard();
-                }
-                _pasteRetry.Start();
+                return;
+            }
+            if (WebLoginEngine.IsAccessToken(code))
+            {
+                // Already-exchanged API token: adopt it right away.
+                _busy = true;
+                LoginButton.IsEnabled = false;
+                ShowStatus(L10n.T("str_logging_in"));
+                AdoptTokenAsync(code).ContinueWith(t =>
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (t.IsFaulted)
+                        {
+                            AppLog.LogException("auth", "code_load",
+                                t.Exception == null ? new Exception("unknown") : t.Exception);
+                            FinishLogin(L10n.T("str_login_network"));
+                        }
+                    })));
             }
             else
             {
-                StopPasteRetry();
-                ShowStatus(L10n.T("str_login_clipboard_empty"));
+                // Widget token: it goes in the code box for the sign-in button.
+                CodeBox.Text = code;
+                try { Clipboard.SetText(code); }
+                catch (Exception clipEx)
+                {
+                    AppLog.W("auth", "code_load", "clipboard seed failed: " + clipEx.Message);
+                }
+                FileListPanel.Visibility = Visibility.Collapsed;
             }
         }
 
-        private void StopPasteRetry()
+        /// <summary>Opens the native file picker (starts in Downloads, .txt
+        /// only). PickSingleFileAsync is unavailable on the phone, so the
+        /// picker suspends the app and the result returns through the
+        /// continuation args, consumed in TryConsumePickerResult. If the
+        /// picker cannot even start, falls back to listing the .txt files the
+        /// app can reach.</summary>
+        private async void LoadFile_Click(object sender, RoutedEventArgs e)
         {
-            if (_pasteRetry != null) { _pasteRetry.Stop(); }
+            Exception failure = null;
+            try
+            {
+                var picker = new Windows.Storage.Pickers.FileOpenPicker();
+                picker.ViewMode = Windows.Storage.Pickers.PickerViewMode.List;
+                picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Downloads;
+                picker.FileTypeFilter.Add(".txt");
+                picker.PickSingleFileAndContinue();
+                AppLog.I("auth", "code_file_picker", "native picker opened");
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+            if (failure != null)
+            {
+                AppLog.LogException("auth", "code_file_picker", failure);
+                await ScanCodeFilesAsync();
+            }
+        }
+
+        /// <summary>Consumes the file picked before the app was suspended by
+        /// the native picker and fills the code box with it.</summary>
+        private async void TryConsumePickerResult()
+        {
+            var result = PendingPickerResult;
+            PendingPickerResult = null;
+            if (result == null)
+            {
+                return;
+            }
+            try
+            {
+                var files = result.Files;
+                if (files != null && files.Count > 0)
+                {
+                    Windows.Storage.StorageFile file = files[0];
+                    string code = await Windows.Storage.FileIO.ReadTextAsync(file);
+                    AdoptCodeText(code, "picked " + file.Name);
+                }
+                else
+                {
+                    AppLog.I("auth", "code_file_picker", "picker returned no file");
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.LogException("auth", "code_file_picker", ex);
+                ShowStatus(L10n.T("str_login_no_file"));
+            }
+        }
+
+        /// <summary>Fallback for when the native picker cannot run: lists the
+        /// .txt files the app can reach (SD card and its own storage) so the
+        /// user still picks the code file with one tap.</summary>
+        private async System.Threading.Tasks.Task ScanCodeFilesAsync()
+        {
+            try
+            {
+                FileListPanel.Children.Clear();
+                var roots = new List<Windows.Storage.StorageFolder>();
+                try { roots.Add(Windows.Storage.KnownFolders.RemovableDevices); }
+                catch (Exception ex) { AppLog.W("auth", "code_scan", "no removable storage: " + ex.Message); }
+                try { roots.Add(Windows.Storage.ApplicationData.Current.LocalFolder); }
+                catch (Exception ex) { AppLog.W("auth", "code_scan", "no local folder: " + ex.Message); }
+
+                int found = 0;
+                foreach (Windows.Storage.StorageFolder root in roots)
+                {
+                    var files = await root.GetFilesAsync();
+                    foreach (Windows.Storage.StorageFile f in files)
+                    {
+                        if (!f.Name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+                        Windows.Storage.StorageFile file = f;
+                        var button = new Button
+                        {
+                            Content = f.Name,
+                            HorizontalAlignment = HorizontalAlignment.Stretch
+                        };
+                        button.Click += delegate { ReadCodeFileAsync(file); };
+                        FileListPanel.Children.Add(button);
+                        found++;
+                    }
+                }
+                AppLog.I("auth", "code_scan", "fallback found " + found + " txt files");
+                FileListPanel.Visibility = found > 0 ? Visibility.Visible : Visibility.Collapsed;
+                if (found == 0)
+                {
+                    ShowStatus(L10n.T("str_login_no_file"));
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.LogException("auth", "code_scan", ex);
+                ShowStatus(L10n.T("str_login_no_file"));
+            }
+        }
+
+        /// <summary>Reads a .txt file chosen from the fallback list.</summary>
+        private async void ReadCodeFileAsync(Windows.Storage.StorageFile file)
+        {
+            try
+            {
+                string code = await Windows.Storage.FileIO.ReadTextAsync(file);
+                AdoptCodeText(code, "scan " + file.Name);
+            }
+            catch (Exception ex)
+            {
+                AppLog.LogException("auth", "code_read", ex);
+                ShowStatus(L10n.T("str_login_no_file"));
+            }
         }
 
         private void FinishLogin(string message)

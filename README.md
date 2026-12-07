@@ -99,10 +99,11 @@ window also mirrors the logs (`[WinditLog]`).
    generator script and paste it in the browser console (F12 → Console →
    Ctrl+V → Enter), then copy the code it generates. For repeated use the
    same page offers a one-click bookmark instead of the console paste.
-3. In Windit's *sign in* page: paste the code, type your username/email and
-   password, tap *sign in*. The password never leaves the phone — the app
-   posts the login itself, exactly like the reddit website. No app
-   registration, no client id.
+3. In Windit's *sign in* page: paste the code (or tap *load code from file* to
+   read it from a `.txt` file in the Downloads folder), type your
+   username/email and password, tap *sign in*. The password never leaves the
+   phone — the app posts the login itself, exactly like the reddit website.
+   No app registration, no client id.
 
 Tips:
 - Codes expire after two minutes and one use: generate a fresh one each time.

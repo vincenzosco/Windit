@@ -100,10 +100,11 @@ wyjścia widać też mirror logów (`[WinditLog]`).
    skrypt generatora i wklej go w konsoli przeglądarki (F12 → Console → Ctrl+V
    → Enter), potem skopiuj wygenerowany kod. Przy częstym użyciu ta sama strona
    oferuje zakładkę zamiast konsoli.
-3. Na stronie *zaloguj się* w Windit: wklej kod, wpisz nazwę użytkownika/e-mail
-   i hasło, naciśnij *zaloguj się*. Hasło nigdy nie opuszcza telefonu — to
-   aplikacja wysyła logowanie, dokładnie jak strona reddit. Bez rejestracji
-   aplikacji, bez client id.
+3. Na stronie *zaloguj się* w Windit: wklej kod (albo naciśnij *wczytaj kod z
+   pliku*, aby odczytać go z pliku `.txt` w folderze pobranych), wpisz nazwę
+   użytkownika/e-mail i hasło, naciśnij *zaloguj się*. Hasło nigdy nie opuszcza
+   telefonu — to aplikacja wysyła logowanie, dokładnie jak strona reddit. Bez
+   rejestracji aplikacji, bez client id.
 
 Wskazówki:
 - Kody wygasają po dwóch minutach i jednym użyciu: za każdym razem generuj
