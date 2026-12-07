@@ -56,6 +56,10 @@
                      Foreground="{StaticResource ForegroundBrush}"
                      BorderBrush="{StaticResource DividerBrush}"
                      TextWrapping="Wrap" />
+            <Button x:Name="PasteButton" Content="{StaticResource str_login_paste}"
+                    Click="Paste_Click"
+                    HorizontalAlignment="Left" BorderThickness="0" Padding="16,6" Margin="0,6,0,0"
+                    Background="{StaticResource PrimaryBrush}" Foreground="{StaticResource CardBrush}" />
 
             <TextBlock Style="{StaticResource MetaTextStyle}" TextWrapping="Wrap"
                        Margin="0,6,0,0" Text="{StaticResource str_login_code_hint}" />

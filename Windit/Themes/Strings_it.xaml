@@ -99,6 +99,7 @@ Progetto di studio: non affiliato a Windit Inc.</sys:String>
     <sys:String x:Key="str_login_code_label">Codice captcha dal PC</sys:String>
     <sys:String x:Key="str_login_code_hint">Sul PC apri tools/pc-login/index.html nel browser, premi "Genera codice" e incolla qui il codice entro 2 minuti. Il PC serve solo per il captcha: le credenziali restano nel telefono.</sys:String>
     <sys:String x:Key="str_login_code_missing">Incolla il codice captcha generato sul PC.</sys:String>
+    <sys:String x:Key="str_login_paste">Incolla</sys:String>
     <sys:String x:Key="str_login_user_label">nome utente o e-mail</sys:String>
     <sys:String x:Key="str_login_pass_label">password</sys:String>
     <sys:String x:Key="str_login_button">accedi</sys:String>

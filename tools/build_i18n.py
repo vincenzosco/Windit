@@ -106,6 +106,7 @@ T = [
     ("login_code_label", "Codice captcha dal PC", "Captcha code from the PC", "Kod captcha z komputera"),
     ("login_code_hint", "Sul PC apri tools/pc-login/index.html nel browser, premi \"Genera codice\" e incolla qui il codice entro 2 minuti. Il PC serve solo per il captcha: le credenziali restano nel telefono.", "On the PC open tools/pc-login/index.html in a browser, press \"Generate code\" and paste the code here within 2 minutes. The PC only solves the captcha; the credentials stay on the phone.", "Na komputerze otwórz tools/pc-login/index.html w przeglądarce, naciśnij „Wygeneruj kod” i wklej kod tutaj w ciągu 2 minut. Komputer rozwiązuje tylko captcha; dane logowania zostają w telefonie."),
     ("login_code_missing", "Incolla il codice captcha generato sul PC.", "Paste the captcha code generated on the PC.", "Wklej kod captcha wygenerowany na komputerze."),
+    ("login_paste", "Incolla", "Paste", "Wklej"),
     ("login_user_label", "nome utente o e-mail", "username or e-mail", "nazwa użytkownika lub e-mail"),
     ("login_pass_label", "password", "password", "hasło"),
     ("login_button", "accedi", "sign in", "zaloguj się"),
