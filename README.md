@@ -48,7 +48,7 @@ server: the phone talks to reddit.com directly.
 | Subreddit page + subscribe | ✓ | ✓ |
 | User page + history | ✓ | ✓ |
 | Submit link/text | ✓ | ✓ |
-| OAuth login (installed client + code) | ✓ | ✓ |
+| Sign in (real reddit login, captcha code from a PC) | ✓ | ✓ |
 | 7 themes (alienblue, night, midnight, mint, pony, trees, anonymous) | ✓ | ✓ |
 | Windit Sans / Roboto fonts | ✓ | ✓ |
 | Native live tile (ShellTile) | ✓ | ✓ |
@@ -94,16 +94,18 @@ window also mirrors the logs (`[WinditLog]`).
 ## Use it
 
 1. Launch Windit from the Start screen.
-2. Go to *settings* → *Windit account (OAuth)* and paste the **client id** of
-   an "installed app" registered at
-   [reddit.com/prefs/apps](https://www.reddit.com/prefs/apps) (the registered
-   redirect uri must match the one shown in settings).
-3. Tap *save credentials*, then sign in from the profile. That's it: the feed
-   loads.
+2. On your PC, open `tools/pc-login/index.html` in a browser and drag the
+   **Windit — generate code** button to the bookmarks bar (once).
+3. Open `https://www.reddit.com/robots.txt` in that browser and click the
+   bookmark: a real browser mints the captcha code that reddit's login
+   requires (Google's reCAPTCHA no longer runs on any Windows Phone engine).
+4. In Windit's *sign in* page: paste the code, type your username/email and
+   password, tap *sign in*. The password never leaves the phone — the app
+   posts the login itself, exactly like the reddit website. No app
+   registration, no client id.
 
 Tips:
-- Without login the app tries the public feeds, but Reddit answers 403 on many
-  networks. The client id fixes that.
+- Codes expire after two minutes and one use: generate a fresh one each time.
 - Themes live in *settings* → *theme*: the 7 names and colours are the ones of
   the original Android app.
 - The hardware back button navigates pages like any Silverlight app: no custom
@@ -143,9 +145,9 @@ Format and full commands: [docs/LOGGING.md](docs/LOGGING.md).
 <br>
 
 Reddit blocks anonymous API calls from many networks (datacenters, VPNs and
-sometimes home networks too). It is not an app bug: you need OAuth login with
-your own client id (see *Use it*). With an account, calls go to
-`oauth.reddit.com` with a token and work.
+sometimes home networks too). It is not an app bug: sign in with your account
+(see *Use it*). With an account, calls go to `oauth.reddit.com` with a token
+and work.
 
 </details>
 
@@ -194,8 +196,8 @@ Asset extraction from the APK is reproducible with `tools/extract_assets.py`;
   stay in Isolated Storage until you export them.
 - Vector icons come from
   [Modern UI Icons](https://github.com/Templarian/WindowsIcons) (CC BY 3.0).
-- The built-in browser used for web login runs on
-  [MetroSurf](https://github.com/MetroSurf/MetroSurf)'s WebKit engine
+- The bundled WebKit engine used by the in-app browser comes from
+  [MetroSurf](https://github.com/MetroSurf/MetroSurf)
   (`webkit.dll` + `wkwp.dll`, shipped as-is).
 - "Windit" is the only brand shown in the app; the hosts `reddit.com` and
   `redd.it` remain because they are the API endpoints.

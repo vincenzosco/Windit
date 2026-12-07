@@ -48,7 +48,7 @@ intermedi: il telefono parla direttamente con reddit.com.
 | Pagina subreddit + subscribe | ✓ | ✓ |
 | Pagina utente + storico | ✓ | ✓ |
 | Submit link/testo | ✓ | ✓ |
-| OAuth login (installed client + code) | ✓ | ✓ |
+| Login (login reddit reale, codice captcha dal PC) | ✓ | ✓ |
 | 7 temi (alienblue, night, midnight, mint, pony, trees, anonymous) | ✓ | ✓ |
 | Font Windit Sans / Roboto | ✓ | ✓ |
 | Live tile nativa (ShellTile) | ✓ | ✓ |
@@ -93,15 +93,20 @@ mostra anche il mirror dei log (`[WinditLog]`).
 ## Usala
 
 1. Avvia Windit dalla Start del telefono.
-2. Vai su *impostazioni* → *account Windit (OAuth)* e incolla il **client id**
-   di un'app "installed app" registrata su
-   [reddit.com/prefs/apps](https://www.reddit.com/prefs/apps) (il redirect uri
-   registrato deve corrispondere a quello mostrato nelle impostazioni).
-3. Tocca *salva credenziali*, poi accedi dal profilo. Fine: il feed carica.
+2. Sul PC apri `tools/pc-login/index.html` in un browser e trascina il pulsante
+   **Windit — generatore di codice** nella barra dei segnalibri (una volta).
+3. Apri `https://www.reddit.com/robots.txt` in quel browser e clicca il
+   segnalibro: un browser vero conia il codice captcha che il login di reddit
+   richiede (il reCAPTCHA di Google non gira più su nessun motore Windows
+   Phone).
+4. Nella pagina *accedi* di Windit: incolla il codice, digita username/email e
+   password, premi *accedi*. La password non lascia mai il telefono — è l'app a
+   inviare il login, esattamente come fa il sito di reddit. Nessuna
+   registrazione dell'app, nessun client id.
 
 Consigli:
-- Senza login l'app prova a leggere i feed pubblici, ma Reddit risponde 403 su
-  molte reti. Il client id risolve tutto.
+- I codici scadono dopo due minuti e un solo uso: genera un codice fresco ogni
+  volta.
 - I temi si cambiano in *impostazioni* → *tema*: i 7 nomi e i colori sono quelli
   dell'app Android originale.
 - Il tasto indietro di sistema naviga tra le pagine come in ogni app
@@ -142,9 +147,9 @@ Schema del formato e comandi completi: [docs/LOGGING.md](docs/LOGGING.md).
 <br>
 
 Reddit blocca le chiamate API anonime da molte reti (datacenter, VPN e a volte
-anche reti domestiche). Non è un bug dell'app: serve il login OAuth con un tuo
-client id (vedi *Usala*). Con l'account attivo le chiamate vanno su
-`oauth.reddit.com` con token e funzionano.
+anche reti domestiche). Non è un bug dell'app: accedi col tuo account (vedi
+*Usala*). Con l'account attivo le chiamate vanno su `oauth.reddit.com` con
+token e funzionano.
 
 </details>
 
@@ -195,7 +200,7 @@ L'estrazione degli asset dall'APK è riproducibile con
   intermediario. I log restano nell'Isolated Storage finché non li esporti.
 - Le icone vettoriali arrivano da
   [Modern UI Icons](https://github.com/Templarian/WindowsIcons) (CC BY 3.0).
-- Il browser integrato usato per il login web gira sul motore WebKit di
+- Il motore WebKit incluso, usato dal browser integrato, arriva da
   [MetroSurf](https://github.com/MetroSurf/MetroSurf) (`webkit.dll` +
   `wkwp.dll`, inclusi così come sono).
 - Il nome "Windit" è l'unico marchio in app; gli host `reddit.com` e `redd.it`

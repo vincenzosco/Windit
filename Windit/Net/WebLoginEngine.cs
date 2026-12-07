@@ -11,48 +11,28 @@ namespace Windit.Net
 {
     /// <summary>
     /// Signs in through reddit's real web login, without any OAuth app
-    /// registration. Two halves:
+    /// registration.
     ///
-    /// 1. A CAPTCHA-ONLY view (the in-app web view): it opens a tiny reddit
-    ///    text page (robots.txt - real reddit origin and cookies, but no
-    ///    Content-Security-Policy to block scripts and no document.domain to
-    ///    break document.open), replaces the document with a minimal page,
-    ///    and runs Google's real reCAPTCHA Enterprise widget there in its own
-    ///    box. The widget issues a token bound to the reddit origin (bare
-    ///    HTTP token requests are refused with "INVALID"; the widget must
-    ///    really execute). If Google asks for a challenge it appears inside
-    ///    that view and the user solves it there - nowhere else. Credentials
-    ///    never touch JavaScript; they stay in the app's native form.
+    /// The captcha cannot run on the phone: Google's reCAPTCHA script is
+    /// modern ES6 and no Windows Phone 8.1 browser engine (IE11 or the
+    /// WebKit bridge) can parse it. So the token is minted on a PC with a
+    /// real browser (see tools/pc-login - a bookmarklet on a reddit page)
+    /// and pasted into the app. The token is bound to the reddit origin,
+    /// not to a device, so the app can use it directly.
     ///
-    /// 2. Server side (PostLoginAsync, our own HTTP stack): the login form
-    ///    goes to /svc/shreddit/account/login exactly as the website sends it
-    ///    (form POST + widget token + csrf token). A successful reply sets the
-    ///    reddit_session cookie, which is swapped for an API access token at
-    ///    /auth/v2/oauth/access-token/session using the Android app's public
-    ///    client id. No tokens to create, no app to register.
-    ///
-    /// The page reports back through window.__winditResult (a JSON string)
-    /// polled by the caller with one eval call.
+    /// The login itself runs on the app's own HTTP stack, exactly as the
+    /// website sends it: form POST to /svc/shreddit/account/login with the
+    /// widget token, the session's csrf token and the credentials from the
+    /// native form. A successful reply sets the reddit_session cookie, which
+    /// is swapped for an API access token at
+    /// /auth/v2/oauth/access-token/session using the Android app's public
+    /// client id. No tokens to create, no app to register.
     /// </summary>
     public static class WebLoginEngine
     {
-        /// <summary>Document origin for the captcha page. It must look like
-        /// reddit to the widget, whose tokens carry the origin they were
-        /// issued from.</summary>
-        public const string PageOrigin = "https://www.reddit.com/";
-
-        /// <summary>Where the captcha view starts: a tiny reddit text page.
-        /// Same reddit origin and cookies as reddit's own pages, but it has
-        /// no Content-Security-Policy (which would block the widget script)
-        /// and no document.domain (which makes document.open throw), so the
-        /// document can be taken over by the captcha page.</summary>
-        public const string StartUrl = "https://www.reddit.com/robots.txt";
-
-        /// <summary>reddit's own web login site key (public by design).</summary>
-        private const string SiteKey = "6LfirrMoAAAAAHZOipvza4kpp_VtTwLNuXVwURNQ";
-
-        /// <summary>The action reddit's login page signs its tokens with.</summary>
-        private const string LoginAction = "v1/web/login_with_password";
+        /// <summary>The action reddit's login page signs its tokens with. The
+        /// PC bookmarklet must mint the token with the same action.</summary>
+        public const string LoginAction = "v1/web/login_with_password";
 
         /// <summary>Base64("ohXpoqrZYub1kg:") - the Android app's public client
         /// id, accepted by the token exchange as client authentication.</summary>
@@ -69,206 +49,15 @@ namespace Windit.Net
             "https://www.reddit.com/auth/v2/oauth/access-token/session";
         private const string MeUrl = "https://www.reddit.com/api/me.json";
 
-        // ------------------------------------------------------------ page
-
         /// <summary>
-        /// The captcha page shown in the view: a title, one line of text and
-        /// the widget's own box. Nothing else - the credentials live in the
-        /// app's native form and are posted by the app itself.
+        /// True when the pasted code is an already-exchanged API access token
+        /// (the PC companion can do the whole login and hand over the token)
+        /// rather than a widget token for the login form below. Reddit access
+        /// tokens are JWT-shaped ("eyJ..."); widget tokens are not.
         /// </summary>
-        public static string BuildCaptchaHtml()
+        public static bool IsAccessToken(string code)
         {
-            return
-                "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
-                "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
-                "<style>" +
-                "body{margin:0;background:#fff;color:#1a1a1b;" +
-                "font-family:'Segoe UI',sans-serif}" +
-                "#wrap{padding:14px}" +
-                "h1{font-size:17px;margin:0 0 6px}" +
-                "p{margin:0 0 12px;color:#5f6368;font-size:13px;line-height:1.4}" +
-                "#cap{min-height:70px}" +
-                "#windit_status{margin-top:10px;color:#7c7c7c;font-size:12px;min-height:14px}" +
-                "</style></head><body><div id=\"wrap\">" +
-                "<h1>" + HtmlEscape(L10n.T("str_login_captcha_title")) + "</h1>" +
-                "<p>" + HtmlEscape(L10n.T("str_login_captcha_hint")) + "</p>" +
-                "<div id=\"cap\"></div>" +
-                "<div id=\"windit_status\"></div>" +
-                "</div></body></html>";
-        }
-
-        /// <summary>
-        /// JS that seeds the page's cookie jar with the app's web session
-        /// cookies, so the page context and the HTTP login share one identity.
-        /// Each entry is "name=value"; the first '=' splits them.
-        /// </summary>
-        public static string BuildCookieScript(IEnumerable<KeyValuePair<string, string>> cookies)
-        {
-            var sb = new StringBuilder();
-            sb.Append("(function(){try{var a=[");
-            bool first = true;
-            if (cookies != null)
-            {
-                foreach (var kv in cookies)
-                {
-                    if (string.IsNullOrEmpty(kv.Key) || kv.Value == null)
-                    {
-                        continue;
-                    }
-                    if (!first)
-                    {
-                        sb.Append(',');
-                    }
-                    first = false;
-                    sb.Append(JsonString(kv.Key + "=" + kv.Value));
-                }
-            }
-            sb.Append("];for(var i=0;i<a.length;i++){var j=a[i].indexOf('=');" +
-                "var n=a[i].slice(0,j);var v=a[i].slice(j+1);" +
-                "document.cookie=n+'='+v+'; path=/; domain=.reddit.com';" +
-                "document.cookie=n+'='+v+'; path=/';}" +
-                "return 'ok';}catch(e){return 'err';}})();");
-            return sb.ToString();
-        }
-
-        /// <summary>
-        /// JS evaluated once after the captcha page loads: mounts the real
-        /// reCAPTCHA Enterprise widget into its own box and prepares the token
-        /// request. No reddit request is made from the page - the app performs
-        /// the login itself once the token exists.
-        /// </summary>
-        public static string BuildBootstrapScript()
-        {
-            return
-                "(function () {" +
-                "  if (window.__winditBoot) { return 'ok'; }" +
-                "  window.__winditBoot = true;" +
-                "  window.__winditResult = '';" +
-                "  window.__winditReady = false;" +
-                "  window.__winditWidget = -1;" +
-                "  function status(t) {" +
-                "    var el = document.getElementById('windit_status');" +
-                "    if (el) { el.textContent = t; }" +
-                "  }" +
-                "  window.__winditStatus = status;" +
-                "  function finish(obj) {" +
-                "    window.__winditResult = JSON.stringify(obj);" +
-                "  }" +
-                "  window.__winditFinish = finish;" +
-                "  window.__winditGetToken = function () {" +
-                "    window.__winditResult = '';" +
-                "    if (!(window.grecaptcha && window.grecaptcha.enterprise &&" +
-                "          window.__winditWidget >= 0)) {" +
-                "      finish({ ok: false, error: 'captcha_load' }); return;" +
-                "    }" +
-                "    window.grecaptcha.enterprise.ready(function () {" +
-                "      window.grecaptcha.enterprise.execute(window.__winditWidget," +
-                "        { action: '" + LoginAction + "' }).then(function (tok) {" +
-                "        finish({ ok: true, token: tok });" +
-                "      }, function () { finish({ ok: false, error: 'captcha' }); });" +
-                "    }, function () { finish({ ok: false, error: 'captcha' }); });" +
-                "  };" +
-                "  try {" +
-                "    var s = document.createElement('script');" +
-                "    s.src = 'https://www.google.com/recaptcha/enterprise.js?render=explicit';" +
-                "    s.onload = function () {" +
-                "      try {" +
-                "        window.__winditWidget = window.grecaptcha.enterprise.render('cap'," +
-                "          { sitekey: '" + SiteKey + "' });" +
-                "        window.__winditReady = true;" +
-                "        status('');" +
-                "      } catch (e) { finish({ ok: false, error: 'captcha_load' }); }" +
-                "    };" +
-                "    s.onerror = function () { finish({ ok: false, error: 'captcha_load' }); };" +
-                "    document.head.appendChild(s);" +
-                "  } catch (e) { finish({ ok: false, error: 'captcha_load' }); }" +
-                "  return 'ok';" +
-                "})();";
-        }
-
-        /// <summary>
-        /// JS that replaces whatever the web view downloaded with the captcha
-        /// page. document.open keeps the document's origin and cookies, so the
-        /// page sits on reddit.com with no trace of reddit's own HTML. If
-        /// document.open is refused, a plain document.write (which opens the
-        /// document implicitly) is tried instead.
-        /// </summary>
-        public static string BuildWriteScript()
-        {
-            return
-                "(function(){var h=" + JsonString(BuildCaptchaHtml()) + ";" +
-                "try{document.open();document.write(h);document.close();}" +
-                "catch(e){try{document.write(h);document.close();}" +
-                "catch(e2){return 'fail:'+((e2&&e2.message)||'write');}}" +
-                "return 'ok';})()";
-        }
-
-        /// <summary>
-        /// JS that asks the mounted widget for a fresh token. The token lands
-        /// in window.__winditResult; if Google wants a challenge the widget
-        /// shows it inside its own box and the call resolves when the user
-        /// has solved it.
-        /// </summary>
-        public static string BuildTokenScript()
-        {
-            return
-                "(function(){if(!window.__winditBoot){return 'not-ready';}" +
-                "window.__winditGetToken();return 'ok';})()";
-        }
-
-        // ------------------------------------------------------------ result
-
-        /// <summary>What the page reported about the widget.</summary>
-        public sealed class Result
-        {
-            public bool Ok { get; set; }
-            public string Error { get; set; }
-            public string Token { get; set; }
-        }
-
-        /// <summary>Parses the window.__winditResult JSON reported by the page.
-        /// Returns null when the text is not a complete result yet.</summary>
-        public static Result ParseResult(string json)
-        {
-            if (string.IsNullOrEmpty(json))
-            {
-                return null;
-            }
-            try
-            {
-                object parsed = MiniJson.Parse(json);
-                var map = parsed as Dictionary<string, object>;
-                if (map == null)
-                {
-                    return null;
-                }
-                object ok;
-                map.TryGetValue("ok", out ok);
-                bool okFlag = ok is bool && (bool)ok;
-                if (okFlag)
-                {
-                    object token;
-                    map.TryGetValue("token", out token);
-                    string tok = token as string;
-                    if (string.IsNullOrEmpty(tok))
-                    {
-                        return null;
-                    }
-                    return new Result { Ok = true, Token = tok };
-                }
-                object err;
-                map.TryGetValue("error", out err);
-                string error = err as string;
-                if (string.IsNullOrEmpty(error))
-                {
-                    return null;
-                }
-                return new Result { Ok = false, Error = error };
-            }
-            catch (Exception)
-            {
-                return null;
-            }
+            return !string.IsNullOrEmpty(code) && code.StartsWith("eyJ", StringComparison.Ordinal);
         }
 
         // ------------------------------------------------------------ server side
@@ -369,7 +158,9 @@ namespace Windit.Net
             }
             if (b.Contains("user-interaction") || b.Contains("user_interaction"))
             {
-                return "interaction";
+                // reddit tags several failures this way. The password alert
+                // means the token was fine and the credentials were not.
+                return b.Contains("name=\"password\"") ? "credentials" : "interaction";
             }
             if (b.Contains("recaptcha_token") || b.Contains("RECAPTCHA"))
             {
@@ -488,16 +279,6 @@ namespace Windit.Net
                 }
             }
             return sb.Append('"').ToString();
-        }
-
-        /// <summary>Escapes text for HTML element content.</summary>
-        private static string HtmlEscape(string value)
-        {
-            return (value ?? "")
-                .Replace("&", "&amp;")
-                .Replace("<", "&lt;")
-                .Replace(">", "&gt;")
-                .Replace("\"", "&quot;");
         }
     }
 }

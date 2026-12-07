@@ -96,8 +96,9 @@ Progetto di studio: non affiliato a Windit Inc.</sys:String>
     <sys:String x:Key="str_karma_full">karma {0}  ·  link {1}  ·  commenti {2}  ·  account da {3}</sys:String>
     <sys:String x:Key="str_oauth_intro">Per accedere serve il client id di un'app "installed app" registrata su reddit.com/prefs/apps. Inseriscilo qui sotto (il redirect uri registrato deve corrispondere a quello nelle impostazioni).</sys:String>
     <sys:String x:Key="str_login_intro">Accedi con username/email e password: nessun token da creare.</sys:String>
-    <sys:String x:Key="str_login_captcha_title">Verifica di sicurezza</sys:String>
-    <sys:String x:Key="str_login_captcha_hint">Per accedere, verifica di essere una persona. Se richiesto, risolvi la verifica qui sotto.</sys:String>
+    <sys:String x:Key="str_login_code_label">Codice captcha dal PC</sys:String>
+    <sys:String x:Key="str_login_code_hint">Sul PC apri tools/pc-login/index.html nel browser, premi "Genera codice" e incolla qui il codice entro 2 minuti. Il PC serve solo per il captcha: le credenziali restano nel telefono.</sys:String>
+    <sys:String x:Key="str_login_code_missing">Incolla il codice captcha generato sul PC.</sys:String>
     <sys:String x:Key="str_login_user_label">nome utente o e-mail</sys:String>
     <sys:String x:Key="str_login_pass_label">password</sys:String>
     <sys:String x:Key="str_login_button">accedi</sys:String>

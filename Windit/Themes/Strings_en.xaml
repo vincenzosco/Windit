@@ -96,8 +96,9 @@ Study project: not affiliated with Windit Inc.</sys:String>
     <sys:String x:Key="str_karma_full">karma {0}  ·  link {1}  ·  comments {2}  ·  account since {3}</sys:String>
     <sys:String x:Key="str_oauth_intro">To sign in you need the client id of an "installed app" registered at reddit.com/prefs/apps. Enter it below (the registered redirect uri must match the one in settings).</sys:String>
     <sys:String x:Key="str_login_intro">Sign in with username/email and password: no tokens to create.</sys:String>
-    <sys:String x:Key="str_login_captcha_title">Security check</sys:String>
-    <sys:String x:Key="str_login_captcha_hint">To sign in, verify you are a person. If asked, solve the check below.</sys:String>
+    <sys:String x:Key="str_login_code_label">Captcha code from the PC</sys:String>
+    <sys:String x:Key="str_login_code_hint">On the PC open tools/pc-login/index.html in a browser, press "Generate code" and paste the code here within 2 minutes. The PC only solves the captcha; the credentials stay on the phone.</sys:String>
+    <sys:String x:Key="str_login_code_missing">Paste the captcha code generated on the PC.</sys:String>
     <sys:String x:Key="str_login_user_label">username or e-mail</sys:String>
     <sys:String x:Key="str_login_pass_label">password</sys:String>
     <sys:String x:Key="str_login_button">sign in</sys:String>

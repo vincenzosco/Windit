@@ -11,7 +11,6 @@
     <Grid Background="{StaticResource CanvasBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -23,10 +22,10 @@
                        Margin="10,0,0,0" />
         </StackPanel>
 
-        <!-- password login on reddit's real web login endpoint: username/email
-             + password are the only input; the web view below hosts just the
-             captcha widget and the app posts the form itself. -->
-        <StackPanel Grid.Row="1" Margin="12,16,12,8">
+        <!-- password login on reddit's real web login endpoint: the captcha
+             code is minted on a PC (tools/pc-login), the credentials never
+             leave the phone and the app posts the form itself. -->
+        <StackPanel Grid.Row="1" Margin="12,16,12,8" VerticalAlignment="Top">
             <TextBlock Style="{StaticResource BodyTextStyle}" TextWrapping="Wrap"
                        Text="{StaticResource str_login_intro}" />
 
@@ -50,6 +49,17 @@
                          Foreground="{StaticResource ForegroundBrush}"
                          BorderBrush="{StaticResource DividerBrush}" />
 
+            <TextBlock Text="{StaticResource str_login_code_label}"
+                       Style="{StaticResource MetaTextStyle}" Margin="0,16,0,4" />
+            <TextBox x:Name="CodeBox"
+                     Background="{StaticResource CardBrush}"
+                     Foreground="{StaticResource ForegroundBrush}"
+                     BorderBrush="{StaticResource DividerBrush}"
+                     TextWrapping="Wrap" />
+
+            <TextBlock Style="{StaticResource MetaTextStyle}" TextWrapping="Wrap"
+                       Margin="0,6,0,0" Text="{StaticResource str_login_code_hint}" />
+
             <Button x:Name="LoginButton" Content="{StaticResource str_login_button}"
                     Click="Login_Click"
                     HorizontalAlignment="Left" BorderThickness="0" Padding="20,8" Margin="0,20,0,0"
@@ -59,13 +69,5 @@
                        TextWrapping="Wrap" Margin="0,12,0,0"
                        Visibility="Collapsed" />
         </StackPanel>
-
-        <!-- captcha-only view: the real reCAPTCHA widget (and its challenge,
-             when Google asks for one) lives here, nothing else -->
-        <Grid Grid.Row="2" x:Name="BrowserPanel">
-            <phone:WebBrowser x:Name="Browser" IsScriptEnabled="True"
-                              Navigated="Browser_Navigated"
-                              NavigationFailed="Browser_NavigationFailed" />
-        </Grid>
     </Grid>
 </phone:PhoneApplicationPage>

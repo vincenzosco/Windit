@@ -103,8 +103,9 @@ T = [
      "Aby się zalogować, potrzebujesz client id aplikacji typu \"installed app\" zarejestrowanej na reddit.com/prefs/apps. Wpisz je poniżej (zarejestrowany redirect uri musi zgadzać się z ustawieniami)."),
     # password login (same reddit auth servers as the official Android app)
     ("login_intro", "Accedi con username/email e password: nessun token da creare.", "Sign in with username/email and password: no tokens to create.", "Zaloguj się nazwą użytkownika/adresem e-mail i hasłem: bez tworzenia tokenów."),
-    ("login_captcha_title", "Verifica di sicurezza", "Security check", "Weryfikacja bezpieczeństwa"),
-    ("login_captcha_hint", "Per accedere, verifica di essere una persona. Se richiesto, risolvi la verifica qui sotto.", "To sign in, verify you are a person. If asked, solve the check below.", "Aby się zalogować, potwierdź, że jesteś człowiekiem. Jeśli będzie wymagane, rozwiąż poniższe zadanie."),
+    ("login_code_label", "Codice captcha dal PC", "Captcha code from the PC", "Kod captcha z komputera"),
+    ("login_code_hint", "Sul PC apri tools/pc-login/index.html nel browser, premi \"Genera codice\" e incolla qui il codice entro 2 minuti. Il PC serve solo per il captcha: le credenziali restano nel telefono.", "On the PC open tools/pc-login/index.html in a browser, press \"Generate code\" and paste the code here within 2 minutes. The PC only solves the captcha; the credentials stay on the phone.", "Na komputerze otwórz tools/pc-login/index.html w przeglądarce, naciśnij „Wygeneruj kod” i wklej kod tutaj w ciągu 2 minut. Komputer rozwiązuje tylko captcha; dane logowania zostają w telefonie."),
+    ("login_code_missing", "Incolla il codice captcha generato sul PC.", "Paste the captcha code generated on the PC.", "Wklej kod captcha wygenerowany na komputerze."),
     ("login_user_label", "nome utente o e-mail", "username or e-mail", "nazwa użytkownika lub e-mail"),
     ("login_pass_label", "password", "password", "hasło"),
     ("login_button", "accedi", "sign in", "zaloguj się"),

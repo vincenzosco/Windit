@@ -49,7 +49,7 @@ reddit.com.
 | Strona subredditu + subskrypcja | ✓ | ✓ |
 | Strona użytkownika + historia | ✓ | ✓ |
 | Dodawanie linków/tekstu | ✓ | ✓ |
-| Logowanie OAuth (installed client + code) | ✓ | ✓ |
+| Logowanie (prawdziwe logowanie reddit, kod captcha z komputera) | ✓ | ✓ |
 | 7 motywów (alienblue, night, midnight, mint, pony, trees, anonymous) | ✓ | ✓ |
 | Fonty Windit Sans / Roboto | ✓ | ✓ |
 | Natywny kafelek na żywo (ShellTile) | ✓ | ✓ |
@@ -95,16 +95,19 @@ wyjścia widać też mirror logów (`[WinditLog]`).
 ## Użytkowanie
 
 1. Uruchom Windit z ekranu startowego.
-2. Przejdź do *ustawienia* → *konto Windit (OAuth)* i wklej **client id**
-   aplikacji typu "installed app" zarejestrowanej na
-   [reddit.com/prefs/apps](https://www.reddit.com/prefs/apps) (zarejestrowany
-   redirect uri musi zgadzać się z pokazanym w ustawieniach).
-3. Dotknij *zapisz dane logowania*, potem zaloguj się z profilu. To wszystko:
-   strumień się wczytuje.
+2. Na komputerze otwórz `tools/pc-login/index.html` w przeglądarce i przeciągnij
+   przycisk **Windit — generator kodu** na pasek zakładek (raz).
+3. Otwórz `https://www.reddit.com/robots.txt` w tej przeglądarce i kliknij
+   zakładkę: prawdziwa przeglądarka tworzy kod captcha wymagany przez logowanie
+   reddit (reCAPTCHA Google nie działa już w żadnym silniku Windows Phone).
+4. Na stronie *zaloguj się* w Windit: wklej kod, wpisz nazwę użytkownika/e-mail
+   i hasło, naciśnij *zaloguj się*. Hasło nigdy nie opuszcza telefonu — to
+   aplikacja wysyła logowanie, dokładnie jak strona reddit. Bez rejestracji
+   aplikacji, bez client id.
 
 Wskazówki:
-- Bez logowania aplikacja próbuje publicznych strumieni, ale Reddit odpowiada
-  403 w wielu sieciach. Własne client id to rozwiązuje.
+- Kody wygasają po dwóch minutach i jednym użyciu: za każdym razem generuj
+  nowy kod.
 - Motywy zmieniasz w *ustawienia* → *motyw*: 7 nazw i kolory pochodzą z
   oryginalnej aplikacji na Androida.
 - Systemowy przycisk wstecz działa jak w każdej aplikacji Silverlight: żadnych
@@ -144,9 +147,9 @@ Format i pełne komendy: [docs/LOGGING.md](docs/LOGGING.md).
 <br>
 
 Reddit blokuje anonimowe wywołania API z wielu sieci (datacenter, VPN, a czasem
-i domowych). To nie błąd aplikacji: potrzebne jest logowanie OAuth z własnym
-client id (zobacz *Użytkowanie*). Z kontem wywołania idą na `oauth.reddit.com`
-z tokenem i działają.
+i domowych). To nie błąd aplikacji: zaloguj się swoim kontem (zobacz
+*Użytkowanie*). Z kontem wywołania idą na `oauth.reddit.com` z tokenem i
+działają.
 
 </details>
 
@@ -195,7 +198,7 @@ raport: [extracted/EXTRACTION_REPORT.md](extracted/EXTRACTION_REPORT.md).
   Logi zostają w Isolated Storage, dopóki ich nie wyeksportujesz.
 - Ikony wektorowe pochodzą z
   [Modern UI Icons](https://github.com/Templarian/WindowsIcons) (CC BY 3.0).
-- Wbudowana przeglądarka do logowania przez WWW działa na silniku WebKit z
+- Dołączony silnik WebKit, używany przez wbudowaną przeglądarkę, pochodzi z
   [MetroSurf](https://github.com/MetroSurf/MetroSurf) (`webkit.dll` +
   `wkwp.dll`, dostarczone bez zmian).
 - "Windit" to jedyna marka widoczna w aplikacji; hosty `reddit.com` i `redd.it`
