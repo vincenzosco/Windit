@@ -103,6 +103,8 @@ T = [
      "Aby się zalogować, potrzebujesz client id aplikacji typu \"installed app\" zarejestrowanej na reddit.com/prefs/apps. Wpisz je poniżej (zarejestrowany redirect uri musi zgadzać się z ustawieniami)."),
     # password login (same reddit auth servers as the official Android app)
     ("login_intro", "Accedi con username/email e password: nessun token da creare.", "Sign in with username/email and password: no tokens to create.", "Zaloguj się nazwą użytkownika/adresem e-mail i hasłem: bez tworzenia tokenów."),
+    ("login_captcha_title", "Verifica di sicurezza", "Security check", "Weryfikacja bezpieczeństwa"),
+    ("login_captcha_hint", "Per accedere, verifica di essere una persona. Se richiesto, risolvi la verifica qui sotto.", "To sign in, verify you are a person. If asked, solve the check below.", "Aby się zalogować, potwierdź, że jesteś człowiekiem. Jeśli będzie wymagane, rozwiąż poniższe zadanie."),
     ("login_user_label", "nome utente o e-mail", "username or e-mail", "nazwa użytkownika lub e-mail"),
     ("login_pass_label", "password", "password", "hasło"),
     ("login_button", "accedi", "sign in", "zaloguj się"),

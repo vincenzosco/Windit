@@ -96,6 +96,8 @@ Progetto di studio: non affiliato a Windit Inc.</sys:String>
     <sys:String x:Key="str_karma_full">karma {0}  ·  link {1}  ·  commenti {2}  ·  account da {3}</sys:String>
     <sys:String x:Key="str_oauth_intro">Per accedere serve il client id di un'app "installed app" registrata su reddit.com/prefs/apps. Inseriscilo qui sotto (il redirect uri registrato deve corrispondere a quello nelle impostazioni).</sys:String>
     <sys:String x:Key="str_login_intro">Accedi con username/email e password: nessun token da creare.</sys:String>
+    <sys:String x:Key="str_login_captcha_title">Verifica di sicurezza</sys:String>
+    <sys:String x:Key="str_login_captcha_hint">Per accedere, verifica di essere una persona. Se richiesto, risolvi la verifica qui sotto.</sys:String>
     <sys:String x:Key="str_login_user_label">nome utente o e-mail</sys:String>
     <sys:String x:Key="str_login_pass_label">password</sys:String>
     <sys:String x:Key="str_login_button">accedi</sys:String>

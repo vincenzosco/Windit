@@ -13,16 +13,16 @@ namespace Windit.Net
     /// Signs in through reddit's real web login, without any OAuth app
     /// registration. Two halves:
     ///
-    /// 1. In-page (the in-app web view): the view first opens a reddit page,
-    ///    then the document is REPLACED by the sign-in page, so the document
-    ///    keeps the reddit origin and cookies but none of reddit's own HTML
-    ///    survives - the anti-bot layer answers old engines with a JS
-    ///    challenge, and the WebKit engine cannot run it. The real reCAPTCHA
-    ///    Enterprise widget runs in the page and issues a token bound to the
-    ///    reddit origin (bare HTTP token requests are refused with "INVALID";
-    ///    the widget must really execute). The session cookies collected by
-    ///    WebSession are injected so the page context matches the app's web
-    ///    session.
+    /// 1. A CAPTCHA-ONLY view (the in-app web view): it opens a tiny reddit
+    ///    text page (robots.txt - real reddit origin and cookies, but no
+    ///    Content-Security-Policy to block scripts and no document.domain to
+    ///    break document.open), replaces the document with a minimal page,
+    ///    and runs Google's real reCAPTCHA Enterprise widget there in its own
+    ///    box. The widget issues a token bound to the reddit origin (bare
+    ///    HTTP token requests are refused with "INVALID"; the widget must
+    ///    really execute). If Google asks for a challenge it appears inside
+    ///    that view and the user solves it there - nowhere else. Credentials
+    ///    never touch JavaScript; they stay in the app's native form.
     ///
     /// 2. Server side (PostLoginAsync, our own HTTP stack): the login form
     ///    goes to /svc/shreddit/account/login exactly as the website sends it
@@ -36,10 +36,17 @@ namespace Windit.Net
     /// </summary>
     public static class WebLoginEngine
     {
-        /// <summary>Document origin for the synthetic page. It must look like
+        /// <summary>Document origin for the captcha page. It must look like
         /// reddit to the widget, whose tokens carry the origin they were
         /// issued from.</summary>
         public const string PageOrigin = "https://www.reddit.com/";
+
+        /// <summary>Where the captcha view starts: a tiny reddit text page.
+        /// Same reddit origin and cookies as reddit's own pages, but it has
+        /// no Content-Security-Policy (which would block the widget script)
+        /// and no document.domain (which makes document.open throw), so the
+        /// document can be taken over by the captcha page.</summary>
+        public const string StartUrl = "https://www.reddit.com/robots.txt";
 
         /// <summary>reddit's own web login site key (public by design).</summary>
         private const string SiteKey = "6LfirrMoAAAAAHZOipvza4kpp_VtTwLNuXVwURNQ";
@@ -65,11 +72,11 @@ namespace Windit.Net
         // ------------------------------------------------------------ page
 
         /// <summary>
-        /// The sign-in page shown in the view. It is a plain document (nothing
-        /// is downloaded from reddit), styled like a compact login form so the
-        /// brief moment it is visible still looks native to the app.
+        /// The captcha page shown in the view: a title, one line of text and
+        /// the widget's own box. Nothing else - the credentials live in the
+        /// app's native form and are posted by the app itself.
         /// </summary>
-        public static string BuildPageHtml()
+        public static string BuildCaptchaHtml()
         {
             return
                 "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
@@ -78,23 +85,14 @@ namespace Windit.Net
                 "body{margin:0;background:#fff;color:#1a1a1b;" +
                 "font-family:'Segoe UI',sans-serif}" +
                 "#wrap{padding:14px}" +
-                "h1{font-size:19px;margin:0 0 8px}" +
-                "label{font-size:11px;color:#7c7c7c;display:block;margin:8px 0 3px}" +
-                "input{width:100%;-webkit-box-sizing:border-box;box-sizing:border-box;" +
-                "padding:8px;font-size:15px;border:1px solid #d7dadc;" +
-                "border-radius:4px;background:#fff}" +
-                "button{margin-top:14px;width:100%;padding:10px;font-size:15px;" +
-                "border:0;border-radius:4px;background:#0079d3;color:#fff}" +
-                "button[disabled]{background:#7db8e0}" +
-                "#windit_status{margin-top:8px;color:#ea0027;font-size:12px;min-height:14px}" +
+                "h1{font-size:17px;margin:0 0 6px}" +
+                "p{margin:0 0 12px;color:#5f6368;font-size:13px;line-height:1.4}" +
+                "#cap{min-height:70px}" +
+                "#windit_status{margin-top:10px;color:#7c7c7c;font-size:12px;min-height:14px}" +
                 "</style></head><body><div id=\"wrap\">" +
-                "<h1>Windit</h1>" +
-                "<label for=\"windit_user\">" + HtmlEscape(L10n.T("str_login_user_label")) + "</label>" +
-                "<input id=\"windit_user\" type=\"text\" autocomplete=\"username\">" +
-                "<label for=\"windit_pass\">" + HtmlEscape(L10n.T("str_login_pass_label")) + "</label>" +
-                "<input id=\"windit_pass\" type=\"password\" autocomplete=\"current-password\">" +
-                "<button id=\"windit_go\" type=\"button\" onclick=\"window.__winditGo&&window.__winditGo()\">" +
-                HtmlEscape(L10n.T("str_login_button")) + "</button>" +
+                "<h1>" + HtmlEscape(L10n.T("str_login_captcha_title")) + "</h1>" +
+                "<p>" + HtmlEscape(L10n.T("str_login_captcha_hint")) + "</p>" +
+                "<div id=\"cap\"></div>" +
                 "<div id=\"windit_status\"></div>" +
                 "</div></body></html>";
         }
@@ -134,9 +132,10 @@ namespace Windit.Net
         }
 
         /// <summary>
-        /// JS evaluated once after the page loads: wires the form and pulls in
-        /// Google's real widget. No reddit request is made from the page - the
-        /// app performs the login itself once the token exists.
+        /// JS evaluated once after the captcha page loads: mounts the real
+        /// reCAPTCHA Enterprise widget into its own box and prepares the token
+        /// request. No reddit request is made from the page - the app performs
+        /// the login itself once the token exists.
         /// </summary>
         public static string BuildBootstrapScript()
         {
@@ -146,58 +145,40 @@ namespace Windit.Net
                 "  window.__winditBoot = true;" +
                 "  window.__winditResult = '';" +
                 "  window.__winditReady = false;" +
+                "  window.__winditWidget = -1;" +
                 "  function status(t) {" +
                 "    var el = document.getElementById('windit_status');" +
                 "    if (el) { el.textContent = t; }" +
                 "  }" +
                 "  window.__winditStatus = status;" +
-                "  function setVal(input, v) {" +
-                "    input.focus();" +
-                "    input.value = v;" +
-                "    input.dispatchEvent(new Event('input', { bubbles: true }));" +
-                "    input.dispatchEvent(new Event('change', { bubbles: true }));" +
-                "    input.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));" +
-                "  }" +
-                "  window.__winditSet = function (u, p) {" +
-                "    setVal(document.getElementById('windit_user'), u);" +
-                "    setVal(document.getElementById('windit_pass'), p);" +
-                "  };" +
-                "  window.__winditValue = function (id) {" +
-                "    var el = document.getElementById(id);" +
-                "    return el ? el.value : '';" +
-                "  };" +
                 "  function finish(obj) {" +
                 "    window.__winditResult = JSON.stringify(obj);" +
-                "    var go = document.getElementById('windit_go');" +
-                "    if (go) { go.disabled = false; }" +
                 "  }" +
                 "  window.__winditFinish = finish;" +
-                "  window.__winditGo = function () {" +
-                "    var u = document.getElementById('windit_user').value;" +
-                "    var p = document.getElementById('windit_pass').value;" +
-                "    if (!u || !p) { finish({ ok: false, error: 'missing' }); return; }" +
-                "    var go = document.getElementById('windit_go');" +
-                "    if (go) { go.disabled = true; }" +
-                "    status('...');" +
-                "    var tries = 0;" +
-                "    (function waitReady() {" +
-                "    if (window.grecaptcha && window.grecaptcha.enterprise) {" +
+                "  window.__winditGetToken = function () {" +
+                "    window.__winditResult = '';" +
+                "    if (!(window.grecaptcha && window.grecaptcha.enterprise &&" +
+                "          window.__winditWidget >= 0)) {" +
+                "      finish({ ok: false, error: 'captcha_load' }); return;" +
+                "    }" +
                 "    window.grecaptcha.enterprise.ready(function () {" +
-                "      window.grecaptcha.enterprise.execute('" + SiteKey + "'," +
+                "      window.grecaptcha.enterprise.execute(window.__winditWidget," +
                 "        { action: '" + LoginAction + "' }).then(function (tok) {" +
                 "        finish({ ok: true, token: tok });" +
                 "      }, function () { finish({ ok: false, error: 'captcha' }); });" +
                 "    }, function () { finish({ ok: false, error: 'captcha' }); });" +
-                "    return;" +
-                "    }" +
-                "    if (++tries > 80) { finish({ ok: false, error: 'captcha_load' }); return; }" +
-                "    setTimeout(waitReady, 500);" +
-                "    })();" +
                 "  };" +
                 "  try {" +
                 "    var s = document.createElement('script');" +
-                "    s.src = 'https://www.google.com/recaptcha/enterprise.js?render=" + SiteKey + "';" +
-                "    s.onload = function () { window.__winditReady = true; status(''); };" +
+                "    s.src = 'https://www.google.com/recaptcha/enterprise.js?render=explicit';" +
+                "    s.onload = function () {" +
+                "      try {" +
+                "        window.__winditWidget = window.grecaptcha.enterprise.render('cap'," +
+                "          { sitekey: '" + SiteKey + "' });" +
+                "        window.__winditReady = true;" +
+                "        status('');" +
+                "      } catch (e) { finish({ ok: false, error: 'captcha_load' }); }" +
+                "    };" +
                 "    s.onerror = function () { finish({ ok: false, error: 'captcha_load' }); };" +
                 "    document.head.appendChild(s);" +
                 "  } catch (e) { finish({ ok: false, error: 'captcha_load' }); }" +
@@ -206,35 +187,33 @@ namespace Windit.Net
         }
 
         /// <summary>
-        /// JS that replaces whatever the web view downloaded with the sign-in
+        /// JS that replaces whatever the web view downloaded with the captcha
         /// page. document.open keeps the document's origin and cookies, so the
-        /// page sits on reddit.com with no trace of reddit's own HTML (or of
-        /// any anti-bot challenge it may have served).
+        /// page sits on reddit.com with no trace of reddit's own HTML. If
+        /// document.open is refused, a plain document.write (which opens the
+        /// document implicitly) is tried instead.
         /// </summary>
         public static string BuildWriteScript()
         {
             return
-                "(function(){document.open();" +
-                "document.write(" + JsonString(BuildPageHtml()) + ");" +
-                "document.close();return 'ok';})()";
+                "(function(){var h=" + JsonString(BuildCaptchaHtml()) + ";" +
+                "try{document.open();document.write(h);document.close();}" +
+                "catch(e){try{document.write(h);document.close();}" +
+                "catch(e2){return 'fail:'+((e2&&e2.message)||'write');}}" +
+                "return 'ok';})()";
         }
 
         /// <summary>
-        /// JS that fills the page form with the credentials the user typed into
-        /// the app and presses the button. The values are set through real DOM
-        /// input events so the widget sees user interaction.
+        /// JS that asks the mounted widget for a fresh token. The token lands
+        /// in window.__winditResult; if Google wants a challenge the widget
+        /// shows it inside its own box and the call resolves when the user
+        /// has solved it.
         /// </summary>
-        public static string BuildSubmitScript(string username, string password)
+        public static string BuildTokenScript()
         {
             return
-                "(function () {" +
-                "  if (!window.__winditBoot) { return 'not-ready'; }" +
-                "  window.__winditSet(" + JsonString(username ?? "") + ", " +
-                    JsonString(password ?? "") + ");" +
-                "  var go = document.getElementById('windit_go');" +
-                "  if (go) { go.click(); }" +
-                "  return 'ok';" +
-                "})();";
+                "(function(){if(!window.__winditBoot){return 'not-ready';}" +
+                "window.__winditGetToken();return 'ok';})()";
         }
 
         // ------------------------------------------------------------ result

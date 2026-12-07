@@ -23,8 +23,9 @@
                        Margin="10,0,0,0" />
         </StackPanel>
 
-        <!-- password login on reddit's auth servers (www.reddit.com/api/v1/
-             access_token): username/email + password are the only input. -->
+        <!-- password login on reddit's real web login endpoint: username/email
+             + password are the only input; the web view below hosts just the
+             captcha widget and the app posts the form itself. -->
         <StackPanel Grid.Row="1" Margin="12,16,12,8">
             <TextBlock Style="{StaticResource BodyTextStyle}" TextWrapping="Wrap"
                        Text="{StaticResource str_login_intro}" />
@@ -54,18 +55,14 @@
                     HorizontalAlignment="Left" BorderThickness="0" Padding="20,8" Margin="0,20,0,0"
                     Background="{StaticResource PrimaryBrush}" Foreground="{StaticResource CardBrush}" />
 
-            <Button x:Name="WebLoginButton" Content="{StaticResource str_login_web_btn}"
-                    Click="WebLogin_Click"
-                    HorizontalAlignment="Left" BorderThickness="0" Padding="16,8" Margin="0,8,0,0"
-                    Background="{StaticResource CardBrush}" Foreground="{StaticResource PrimaryBrush}" />
-
             <TextBlock x:Name="StatusText" Style="{StaticResource BodyTextStyle}"
                        TextWrapping="Wrap" Margin="0,12,0,0"
                        Visibility="Collapsed" />
         </StackPanel>
 
-        <!-- web login: the widget runs in the phone's own web engine -->
-        <Grid Grid.Row="2" x:Name="BrowserPanel" Visibility="Collapsed">
+        <!-- captcha-only view: the real reCAPTCHA widget (and its challenge,
+             when Google asks for one) lives here, nothing else -->
+        <Grid Grid.Row="2" x:Name="BrowserPanel">
             <phone:WebBrowser x:Name="Browser" IsScriptEnabled="True"
                               Navigated="Browser_Navigated"
                               NavigationFailed="Browser_NavigationFailed" />
