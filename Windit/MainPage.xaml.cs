@@ -35,6 +35,9 @@ namespace Windit
         private int _revision;
         // true while LoadProfile is running: concurrent runs are dropped
         private bool _profileLoading;
+        // account the profile section was rendered for: a sign in or sign out
+        // on another page makes the rendered section stale
+        private string _profileFor;
         // true while the matching feed's cursor comes from the guest web feed
         // (web cursors must never be passed to WinditApi.GetFeedAsync)
         private bool _homeWebCursor;
@@ -70,6 +73,15 @@ namespace Windit
                 SearchHost.Children.Clear();
             }
             UpdateAccountText();
+            // sign in / sign out happens on other pages: if the account
+            // changed since the profile was rendered, rebuild it on selection
+            string account = AuthService.HasUser ? (AuthService.Username ?? "") : "";
+            if (!string.Equals(account, _profileFor, StringComparison.Ordinal))
+            {
+                _profileFor = account;
+                ProfileHost.Children.Clear();
+                _profileStarted = false;
+            }
             RestoreTombstoneState();
             Microsoft.Phone.Shell.PhoneApplicationService.Current.Deactivated += OnPageDeactivated;
             LoadCurrentSection();
@@ -108,7 +120,7 @@ namespace Windit
 
         private void UpdateAccountText()
         {
-            AccountText.Text = AuthService.HasUser ? "u/" + AuthService.Username : "accedi";
+            AccountText.Text = AuthService.HasUser ? "u/" + AuthService.Username : Windit.Util.L10n.T("str_login_button");
         }
 
         /// <summary>Native ShellToast when the feed moved on since the last
@@ -353,11 +365,11 @@ namespace Windit
                 ProfileHost.Children.Clear();
                 if (!AuthService.HasUser)
                 {
-                    TextBlock hint = MakeText("Accedi con il tuo account Windit per votare, salvare, commentare e pubblicare. L'app usa il flusso OAuth per app installate.");
+                    TextBlock hint = MakeText(Windit.Util.L10n.T("str_profile_hint"));
                     hint.TextWrapping = TextWrapping.Wrap;
                     hint.Margin = new Thickness(0, 8, 0, 16);
                     ProfileHost.Children.Add(hint);
-                    Button login = MakeButton("accedi a Windit", Login_Click);
+                    Button login = MakeButton(Windit.Util.L10n.T("str_login_button"), Login_Click);
                     ProfileHost.Children.Add(login);
                     return;
                 }
@@ -372,15 +384,15 @@ namespace Windit
                     ProfileHost.Children.Add(stats);
                 }
 
-                ProfileHost.Children.Add(MakeHeader("i tuoi post"));
+                ProfileHost.Children.Add(MakeHeader(Windit.Util.L10n.T("str_profile_your_posts")));
                 ListingPage<Post> mine = await WinditApi.GetUserPostsAsync(name, null);
                 RenderPosts(ProfileHost, mine.Items, true, null);
 
-                ProfileHost.Children.Add(MakeHeader("salvati"));
+                ProfileHost.Children.Add(MakeHeader(Windit.Util.L10n.T("str_profile_saved")));
                 ListingPage<Post> saved = await WinditApi.GetUserSavedAsync(name, null);
                 RenderPosts(ProfileHost, saved.Items, true, null);
 
-                Button logout = MakeButton("esci dall'account", SignOut_Click);
+                Button logout = MakeButton(Windit.Util.L10n.T("str_sign_out"), SignOut_Click);
                 logout.Margin = new Thickness(0, 18, 0, 0);
                 ProfileHost.Children.Add(logout);
             }
@@ -579,6 +591,7 @@ namespace Windit
 
         private void Settings_Click(object sender, EventArgs e)
         {
+            AppLog.I("nav", "settings_click", "settings button pressed");
             NavigationService.Navigate(new Uri("/Views/SettingsPage.xaml", UriKind.Relative));
         }
 

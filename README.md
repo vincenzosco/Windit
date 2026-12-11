@@ -93,17 +93,33 @@ window also mirrors the logs (`[WinditLog]`).
 
 ## Use it
 
-1. Launch Windit from the Start screen.
-2. On your PC, open `tools/pc-login/index.html` in a browser and follow the
-   three steps shown there: open `reddit.com/robots.txt` in a tab, copy the
-   generator script and paste it in the browser console (F12 → Console →
-   Ctrl+V → Enter), then copy the code it generates. For repeated use the
-   same page offers a one-click bookmark instead of the console paste.
-3. In Windit's *sign in* page: paste the code (or tap *load code from file* to
-   read it from a `.txt` file in the Downloads folder), type your
-   username/email and password, tap *sign in*. The password never leaves the
-   phone — the app posts the login itself, exactly like the reddit website.
-   No app registration, no client id.
+### How to sign in, step by step
+
+The password never leaves the phone: the app posts the login itself, exactly
+like the reddit website. No app registration, no client id. The only thing
+needed from the PC is a one-time *captcha code*, because Google's reCAPTCHA
+script no longer runs on any browser engine a Windows Phone has.
+
+**On the PC**
+
+1. Open `tools/pc-login/index.html` in a browser.
+2. Click the link in step 1: `reddit.com/robots.txt` opens in a new tab.
+3. Back on the guide page, press **Copy the script**.
+4. In the reddit tab press **F12** → *Console* → **Ctrl+V** → **Enter**. The
+   tab turns into the Windit code generator.
+5. Press **Generate** and solve the check if one shows up: the code appears
+   in the box below.
+6. Save the code as a `.txt` file (e.g. `windit_code.txt`): select it, copy,
+   paste into Notepad, *Save as*.
+
+**On the phone**
+
+7. Copy `windit_code.txt` to the phone (USB cable → Downloads folder, or an
+   SD card).
+8. Open Windit → *sign in* → **load code from file** → pick the file: the
+   code box fills itself.
+9. Type your username (or email) and password and tap **sign in** — within
+   two minutes: codes expire after one use.
 
 Tips:
 - Codes expire after two minutes and one use: generate a fresh one each time.

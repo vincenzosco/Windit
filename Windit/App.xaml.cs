@@ -157,6 +157,13 @@ namespace Windit
             {
                 AppLog.LogException("app", "navigation_failed", e.Exception);
             }
+            // tell the user: a silent failure looks like a dead button
+            try
+            {
+                MessageBox.Show(Windit.Util.L10n.T("str_navigation_failed"),
+                    "Windit", MessageBoxButton.OK);
+            }
+            catch (Exception) { }
         }
 
         // ------------------------------------------------------------ lifecycle

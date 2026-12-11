@@ -104,6 +104,10 @@ Study project: not affiliated with Windit Inc.</sys:String>
     <sys:String x:Key="str_login_user_label">username or e-mail</sys:String>
     <sys:String x:Key="str_login_pass_label">password</sys:String>
     <sys:String x:Key="str_login_button">sign in</sys:String>
+    <sys:String x:Key="str_profile_hint">Sign in to vote, save, comment and post. On the PC generate the code with tools/pc-login, save it as a .txt file on the phone and tap «load code from file».</sys:String>
+    <sys:String x:Key="str_profile_your_posts">your posts</sys:String>
+    <sys:String x:Key="str_profile_saved">saved</sys:String>
+    <sys:String x:Key="str_navigation_failed">The page could not be opened.</sys:String>
     <sys:String x:Key="str_login_footnote">Sign-in uses the same authentication servers as the official Android app (www.reddit.com/api/v1/access_token).</sys:String>
     <sys:String x:Key="str_logging_in">Signing in…</sys:String>
     <sys:String x:Key="str_login_ok">Signed in.</sys:String>

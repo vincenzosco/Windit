@@ -104,6 +104,10 @@ Progetto di studio: non affiliato a Windit Inc.</sys:String>
     <sys:String x:Key="str_login_user_label">nome utente o e-mail</sys:String>
     <sys:String x:Key="str_login_pass_label">password</sys:String>
     <sys:String x:Key="str_login_button">accedi</sys:String>
+    <sys:String x:Key="str_profile_hint">Accedi per votare, salvare, commentare e pubblicare. Genera il codice sul PC con tools/pc-login, salvalo come file .txt sul telefono e premi «carica codice dal file».</sys:String>
+    <sys:String x:Key="str_profile_your_posts">i tuoi post</sys:String>
+    <sys:String x:Key="str_profile_saved">salvati</sys:String>
+    <sys:String x:Key="str_navigation_failed">Impossibile aprire la pagina.</sys:String>
     <sys:String x:Key="str_login_footnote">L'accesso usa gli stessi server di autenticazione dell'app Android ufficiale (www.reddit.com/api/v1/access_token).</sys:String>
     <sys:String x:Key="str_logging_in">Accesso in corso…</sys:String>
     <sys:String x:Key="str_login_ok">Accesso effettuato.</sys:String>

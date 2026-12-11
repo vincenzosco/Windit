@@ -104,6 +104,10 @@ Projekt edukacyjny: niepowiązany z Windit Inc.</sys:String>
     <sys:String x:Key="str_login_user_label">nazwa użytkownika lub e-mail</sys:String>
     <sys:String x:Key="str_login_pass_label">hasło</sys:String>
     <sys:String x:Key="str_login_button">zaloguj się</sys:String>
+    <sys:String x:Key="str_profile_hint">Zaloguj się, aby głosować, zapisywać, komentować i publikować. Na komputerze wygeneruj kod w tools/pc-login, zapisz go jako plik .txt w telefonie i naciśnij «wczytaj kod z pliku».</sys:String>
+    <sys:String x:Key="str_profile_your_posts">twoje posty</sys:String>
+    <sys:String x:Key="str_profile_saved">zapisane</sys:String>
+    <sys:String x:Key="str_navigation_failed">Nie udało się otworzyć strony.</sys:String>
     <sys:String x:Key="str_login_footnote">Logowanie korzysta z tych samych serwerów uwierzytelniania co oficjalna aplikacja na Androida (www.reddit.com/api/v1/access_token).</sys:String>
     <sys:String x:Key="str_logging_in">Logowanie…</sys:String>
     <sys:String x:Key="str_login_ok">Zalogowano.</sys:String>

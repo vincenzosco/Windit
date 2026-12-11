@@ -94,17 +94,33 @@ wyjścia widać też mirror logów (`[WinditLog]`).
 
 ## Użytkowanie
 
-1. Uruchom Windit z ekranu startowego.
-2. Na komputerze otwórz `tools/pc-login/index.html` w przeglądarce i wykonaj trzy
-   kroki pokazane na stronie: otwórz `reddit.com/robots.txt` w karcie, skopiuj
-   skrypt generatora i wklej go w konsoli przeglądarki (F12 → Console → Ctrl+V
-   → Enter), potem skopiuj wygenerowany kod. Przy częstym użyciu ta sama strona
-   oferuje zakładkę zamiast konsoli.
-3. Na stronie *zaloguj się* w Windit: wklej kod (albo naciśnij *wczytaj kod z
-   pliku*, aby odczytać go z pliku `.txt` w folderze pobranych), wpisz nazwę
-   użytkownika/e-mail i hasło, naciśnij *zaloguj się*. Hasło nigdy nie opuszcza
-   telefonu — to aplikacja wysyła logowanie, dokładnie jak strona reddit. Bez
-   rejestracji aplikacji, bez client id.
+### Jak się zalogować, krok po kroku
+
+Hasło nigdy nie opuszcza telefonu: to aplikacja wysyła logowanie, dokładnie
+jak strona reddit. Bez rejestracji aplikacji, bez client id. Na komputerze
+potrzebny jest tylko jednorazowy *kod captcha*, bo skrypt reCAPTCHA Google
+nie działa już w żadnej przeglądarce Windows Phone.
+
+**Na komputerze**
+
+1. Otwórz `tools/pc-login/index.html` w przeglądarce.
+2. Kliknij link w kroku 1: otworzy się `reddit.com/robots.txt` w nowej karcie.
+3. Wróć do przewodnika i naciśnij **Kopiuj skrypt**.
+4. W karcie reddit naciśnij **F12** → *Console* → **Ctrl+V** → **Enter**:
+   karta zamienia się w generator kodów Windit.
+5. Naciśnij **Generuj** i rozwiąż weryfikację, jeśli się pojawi: kod pokaże
+   się w polu poniżej.
+6. Zapisz kod jako plik `.txt` (np. `windit_code.txt`): zaznacz go, kopiuj,
+   wklej do Notatnika, *Zapisz jako*.
+
+**W telefonie**
+
+7. Skopiuj `windit_code.txt` do telefonu (kabel USB → folder pobranych albo
+   karta SD).
+8. Otwórz Windit → *zaloguj się* → **wczytaj kod z pliku** → wybierz plik:
+   pole kodu wypełni się samo.
+9. Wpisz nazwę użytkownika (lub e-mail) i hasło, naciśnij **zaloguj się** — w
+   ciągu dwóch minut: kod jest jednorazowy.
 
 Wskazówki:
 - Kody wygasają po dwóch minutach i jednym użyciu: za każdym razem generuj

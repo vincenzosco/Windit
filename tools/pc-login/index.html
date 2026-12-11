@@ -83,23 +83,15 @@
   <div class="step">
     <div class="num">3</div>
     <div class="body">
-      <h3>Copy the code into the app</h3>
-      <p>Press <em>Generate</em> if the code does not appear by itself, solve
-         the check if one shows up, copy the code and paste it into
-         <em>Captcha code from the PC</em> in Windit — together with your
-         username and password. Do it within 2 minutes: codes expire.</p>
+      <h3>Get the code into the app</h3>
+      <p>Press <em>Generate</em> if the code does not appear by itself and
+         solve the check if one shows up. Save the code as a
+         <code>.txt</code> file (e.g. <code>windit_code.txt</code>), copy the
+         file to the phone's Downloads folder, then in Windit tap
+         <em>load code from file</em> and pick it. Type username and password
+         and tap <em>sign in</em>. Do it within 2 minutes: codes expire.</p>
     </div>
   </div>
-
-  <h2>For repeated use: a bookmark</h2>
-  <p>Instead of steps 1–2 you can keep a one-click bookmark.
-     <strong>Drag this link</strong> (drag, don't click) to your browser's
-     bookmarks bar:</p>
-  <p><a class="btn alt" id="bookmarklet" href="javascript:void(0)">Windit — generate code</a></p>
-  <ol class="tight">
-    <li>Open <code>https://www.reddit.com/robots.txt</code>.</li>
-    <li>Click the bookmark. The page turns into the code generator.</li>
-  </ol>
 
   <div class="note">
     The code is a one-time reCAPTCHA token tied to
@@ -107,18 +99,6 @@
     password and it stops working after one use or two minutes. It never
     contains your account credentials.
   </div>
-
-  <h2>Tips</h2>
-  <ul>
-    <li>If clicking the bookmark shows a message about clicking again: the
-        script opened the reddit page for you — click the bookmark once more
-        on the new tab.</li>
-    <li>Already signed in to reddit in this browser? The code works the same;
-        the script never reads your session.</li>
-    <li>Deploying over USB? Instead of pasting, save the code as
-        <code>pc_login.txt</code> in the app's isolated storage with ISETool:
-        the app picks it up on the login page.</li>
-  </ul>
 
   <div class="lang" id="it">
     <h2>Italiano</h2>
@@ -135,12 +115,12 @@
           <strong>Ctrl+V</strong> e premi <strong>Invio</strong>.</li>
       <li>Premi <em>Genera</em>, risolvi la verifica se compare, copia il
           codice.</li>
-      <li>Incolla il codice in Windit nel campo
-          <em>Codice captcha dal PC</em>, digita username e password e premi
-          <em>Accedi</em> — entro 2 minuti.</li>
+      <li>Salva il codice come file <code>.txt</code> (es.
+          <code>windit_code.txt</code>), copialo nella cartella Download del
+          telefono, poi in Windit premi <em>carica codice dal file</em> e
+          scegilo. Digita username e password e premi <em>Accedi</em> — entro
+          2 minuti.</li>
     </ol>
-    <p>Ripetizioni veloci: trascina il link "Windit — generate code" nella
-    barra dei segnalibri e, su robots.txt, clicca il segnalibro.</p>
   </div>
 
   <div class="lang" id="pl">
@@ -158,18 +138,18 @@
           <strong>Ctrl+V</strong> i naciśnij <strong>Enter</strong>.</li>
       <li>Naciśnij <em>Generuj</em>, rozwiąż weryfikację, jeśli się pojawi,
           skopiuj kod.</li>
-      <li>Wklej kod w Windit w polu <em>Kod captcha z komputera</em>, wpisz
-          nazwę użytkownika i hasło, naciśnij <em>Zaloguj się</em> — w ciągu
-          2 minut.</li>
+      <li>Zapisz kod jako plik <code>.txt</code> (np.
+          <code>windit_code.txt</code>), skopiuj plik do folderu pobranych w
+          telefonie, potem w Windit naciśnij <em>wczytaj kod z pliku</em> i
+          wybierz go. Wpisz nazwę użytkownika i hasło, naciśnij
+          <em>Zaloguj się</em> — w ciągu 2 minut.</li>
     </ol>
-    <p>Przy powtarzalnym użyciu: przeciągnij link „Windit — generate code”
-    na pasek zakładek i klikaj zakładkę na robots.txt.</p>
   </div>
 
 </div>
 
-<!-- The generator body. Shared by the copy button (console paste) and the
-     bookmark link; kept as plain text so quotes and markup survive. -->
+<!-- The generator body run in the reddit tab's console; kept as plain
+     text so quotes and markup survive. -->
 <script type="text/plain" id="bm-src">
 (function () {
   var KEY = '6LfirrMoAAAAAHZOipvza4kpp_VtTwLNuXVwURNQ';
@@ -239,7 +219,6 @@
   (function () {
     var src = document.getElementById('bm-src').textContent.replace(/^\s+|\s+$/g, '');
     document.getElementById('scriptview').textContent = src;
-    document.getElementById('bookmarklet').href = 'javascript:' + encodeURIComponent(src);
 
     function flash(btn, text) {
       var old = btn.textContent;

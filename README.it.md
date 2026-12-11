@@ -92,17 +92,34 @@ mostra anche il mirror dei log (`[WinditLog]`).
 
 ## Usala
 
-1. Avvia Windit dalla Start del telefono.
-2. Sul PC apri `tools/pc-login/index.html` in un browser e segui i tre passaggi
-   indicati: apri `reddit.com/robots.txt` in una scheda, copia lo script
-   generatore e incollalo nella console del browser (F12 → Console → Ctrl+V →
-   Invio), poi copia il codice generato. Per usi ripetuti la stessa pagina
-   offre un segnalibro monouso al posto della console.
-3. Nella pagina *accedi* di Windit: incolla il codice (oppure premi *carica
-   codice dal file* per leggerlo da un file `.txt` nella cartella Download),
-   digita username/email e password, premi *accedi*. La password non lascia
-   mai il telefono — è l'app a inviare il login, esattamente come fa il sito
-   di reddit. Nessuna registrazione dell'app, nessun client id.
+### Come accedere, passo dopo passo
+
+La password non lascia mai il telefono: è l'app a inviare il login,
+esattamente come fa il sito di reddit. Nessuna registrazione dell'app,
+nessun client id. Al PC serve solo un *codice captcha* monouso, perché lo
+script reCAPTCHA di Google non gira più su nessun motore dei Windows Phone.
+
+**Sul PC**
+
+1. Apri `tools/pc-login/index.html` in un browser.
+2. Clicca il link al passo 1: si apre `reddit.com/robots.txt` in una nuova
+   scheda.
+3. Torna alla guida e premi **Copia lo script**.
+4. Nella scheda reddit premi **F12** → *Console* → **Ctrl+V** → **Invio**: la
+   scheda diventa il generatore di codici di Windit.
+5. Premi **Genera** e risolvi la verifica se compare: il codice appare nella
+   casella qui sotto.
+6. Salva il codice come file `.txt` (es. `windit_code.txt`): selezionalo,
+   copia, incolla in Blocco note, *Salva con nome*.
+
+**Sul telefono**
+
+7. Copia `windit_code.txt` sul telefono (cavo USB → cartella Download, oppure
+   scheda SD).
+8. Apri Windit → *accedi* → **carica codice dal file** → scegli il file: la
+   casella del codice si riempie da sola.
+9. Digita username (o email) e password e premi **accedi** — entro due
+   minuti: i codici scadono dopo un solo uso.
 
 Consigli:
 - I codici scadono dopo due minuti e un solo uso: genera un codice fresco ogni

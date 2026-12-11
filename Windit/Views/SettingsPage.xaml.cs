@@ -33,7 +33,15 @@ namespace Windit.Views
         {
             base.OnNavigatedTo(e);
             AppLog.LogNavigation("SettingsPage", NavigationService.CurrentSource.ToString());
-            LoadValues();
+            try
+            {
+                LoadValues();
+            }
+            catch (Exception ex)
+            {
+                // a fault here must never make the page look dead
+                AppLog.LogException("settings", "load_values", ex);
+            }
         }
 
         private void LoadValues()
