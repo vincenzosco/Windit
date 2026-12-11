@@ -36,6 +36,7 @@ Projekt edukacyjny: niepowiązany z Windit Inc.</sys:String>
     <sys:String x:Key="str_open_logs">otwórz rejestry</sys:String>
     <sys:String x:Key="str_system_browser">przeglądarka systemowa</sys:String>
     <sys:String x:Key="str_search_btn">szukaj</sys:String>
+    <sys:String x:Key="str_search_unavailable">Wyszukiwanie jest tymczasowo niedostępne. Sprawdź połączenie i spróbuj ponownie.</sys:String>
     <sys:String x:Key="str_client_id_hint">client id aplikacji „installed app” zarejestrowanej na reddit.com/prefs/apps</sys:String>
     <sys:String x:Key="str_link_url">link (URL)</sys:String>
     <sys:String x:Key="str_community">społeczność</sys:String>
@@ -125,6 +126,7 @@ Projekt edukacyjny: niepowiązany z Windit Inc.</sys:String>
     <sys:String x:Key="str_feed_loading">Ładowanie strony głównej…</sys:String>
     <sys:String x:Key="str_popular_loading">Ładowanie popularnych postów…</sys:String>
     <sys:String x:Key="str_no_posts">Brak dostępnych postów.</sys:String>
+    <sys:String x:Key="str_feed_unavailable">Kanał jest tymczasowo niedostępny. Sprawdź połączenie i spróbuj ponownie.</sys:String>
     <sys:String x:Key="str_post_loading">Ładowanie posta…</sys:String>
     <sys:String x:Key="str_post_load_failed">Nie można załadować posta. Sprawdź połączenie.</sys:String>
     <sys:String x:Key="str_community_missing">Nie podano społeczności.</sys:String>
@@ -139,4 +141,6 @@ Projekt edukacyjny: niepowiązany z Windit Inc.</sys:String>
     <sys:String x:Key="str_font_preview">podgląd: tekst postów w tej skali ({0}×)</sys:String>
     <sys:String x:Key="str_cache_cleared">Pamięć podręczna wyczyszczona ({0} KB pozostało).</sys:String>
     <sys:String x:Key="str_select_log">Wybierz plik logu do wyeksportowania.</sys:String>
+    <sys:String x:Key="str_vote_up">W górę</sys:String>
+    <sys:String x:Key="str_vote_down">W dół</sys:String>
 </ResourceDictionary>

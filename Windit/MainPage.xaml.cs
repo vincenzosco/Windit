@@ -195,7 +195,9 @@ namespace Windit
                 Util.LiveTile.UpdateFrontPage(page.Items.Count);
                 NotifyIfNewPosts(page.Items.Count > 0 ? page.Items[0].FullName : null);
             }
-            SetStatus(HomeStatus, HomeHost.Children.Count == 0 ? Windit.Util.L10n.T("str_no_posts") : "");
+            SetStatus(HomeStatus, !page.IsAvailable
+                ? Windit.Util.L10n.T("str_feed_unavailable")
+                : HomeHost.Children.Count == 0 ? Windit.Util.L10n.T("str_no_posts") : "");
         }
 
         private void LoadHomeMore(object sender, RoutedEventArgs e)
@@ -212,7 +214,9 @@ namespace Windit
             ListingPage<Post> page = await GetFeedPageAsync("popular", append ? _afterPopular : null);
             _afterPopular = page.After;
             RenderPosts(PopularHost, page.Items, append, LoadPopularMore);
-            SetStatus(PopularStatus, PopularHost.Children.Count == 0 ? Windit.Util.L10n.T("str_no_posts") : "");
+            SetStatus(PopularStatus, !page.IsAvailable
+                ? Windit.Util.L10n.T("str_feed_unavailable")
+                : PopularHost.Children.Count == 0 ? Windit.Util.L10n.T("str_no_posts") : "");
         }
 
         private void LoadPopularMore(object sender, RoutedEventArgs e)
@@ -241,11 +245,16 @@ namespace Windit
                 try
                 {
                     page = await WinditApi.GetFeedAsync(subwindit, _sort, _period, after);
+                    if (page == null)
+                    {
+                        page = ListingPage<Post>.Unavailable();
+                    }
+                    failed = !page.IsAvailable;
                 }
                 catch (Exception ex)
                 {
                     Logging.AppLog.LogException("net", "feed_api", ex);
-                    page = new ListingPage<Post>();
+                    page = ListingPage<Post>.Unavailable();
                     failed = true;
                 }
                 if (!failed)
@@ -266,7 +275,12 @@ namespace Windit
             {
                 page.Items.AddRange(web.Result.Posts);
                 page.After = web.Result.After;
+                page.IsAvailable = true;
                 fromWeb = true;
+            }
+            else
+            {
+                page.IsAvailable = false;
             }
             SetCursorSource(subwindit, fromWeb);
             return page;
@@ -315,21 +329,58 @@ namespace Windit
             SearchHost.Children.Add(MakeHeader("post per \"" + query + "\""));
             AppLog.LogAction("search", AppLog.NewData("query", query));
             ListingPage<Post> posts = await WinditApi.SearchPostsAsync(query, null);
+            if (!posts.IsAvailable)
+            {
+                ShowSearchUnavailable();
+                return;
+            }
             _afterSearch = posts.After;
-            RenderPosts(SearchHost, posts.Items, true, LoadSearchMore);
+            RenderPosts(SearchHost, posts.Items, true,
+                string.IsNullOrEmpty(_afterSearch) ? null : (RoutedEventHandler)LoadSearchMore);
 
-            SearchHost.Children.Add(MakeHeader("community"));
             ListingPage<Subwindit> subs = await WinditApi.SearchSubwinditsAsync(query);
+            if (!subs.IsAvailable)
+            {
+                ShowSearchUnavailable();
+                return;
+            }
+            SearchHost.Children.Add(MakeHeader("community"));
             foreach (Subwindit sub in subs.Items)
             {
                 SearchHost.Children.Add(MakeSubwinditRow(sub));
             }
 
-            SearchHost.Children.Add(MakeHeader("persone"));
             ListingPage<UserProfile> users = await WinditApi.SearchUsersAsync(query);
+            if (!users.IsAvailable)
+            {
+                ShowSearchUnavailable();
+                return;
+            }
+            SearchHost.Children.Add(MakeHeader("persone"));
             foreach (UserProfile user in users.Items)
             {
                 SearchHost.Children.Add(MakeUserRow(user));
+            }
+        }
+
+        private void ShowSearchUnavailable()
+        {
+            RemoveSearchUnavailable();
+            TextBlock status = MakeText(Windit.Util.L10n.T("str_search_unavailable"));
+            status.Tag = "search-unavailable";
+            status.Margin = new Thickness(0, 8, 0, 12);
+            SearchHost.Children.Add(status);
+        }
+
+        private void RemoveSearchUnavailable()
+        {
+            for (int i = SearchHost.Children.Count - 1; i >= 0; i--)
+            {
+                TextBlock status = SearchHost.Children[i] as TextBlock;
+                if (status != null && "search-unavailable".Equals(status.Tag))
+                {
+                    SearchHost.Children.RemoveAt(i);
+                }
             }
         }
 
@@ -344,8 +395,17 @@ namespace Windit
         private async void LoadMoreSearch()
         {
             ListingPage<Post> posts = await WinditApi.SearchPostsAsync(_lastQuery, _afterSearch);
+            if (!posts.IsAvailable)
+            {
+                // Keep the existing cursor/button so the user can retry this
+                // page instead of mistaking a transient failure for the end.
+                ShowSearchUnavailable();
+                return;
+            }
+            RemoveSearchUnavailable();
             _afterSearch = posts.After;
-            RenderPosts(SearchHost, posts.Items, true, LoadSearchMore);
+            RenderPosts(SearchHost, posts.Items, true,
+                string.IsNullOrEmpty(_afterSearch) ? null : (RoutedEventHandler)LoadSearchMore);
         }
 
         // ------------------------------------------------------------ profile

@@ -7,6 +7,8 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="8,4" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="MinWidth" Value="44" />
             <Setter Property="Margin" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -76,12 +78,16 @@
         <!-- action row -->
         <Grid Grid.Row="4" Margin="0,4,0,0">
             <StackPanel Orientation="Horizontal">
-                <Button x:Name="UpvoteButton" Style="{StaticResource CardAction}" Click="Upvote_Click">
-                    <!-- clear directional arrows: up = like, down = dislike -->
-                    <Path x:Name="UpvoteArrow"
-                          Data="M 12 3 L 23 16 L 15.5 16 L 15.5 22 L 8.5 22 L 8.5 16 L 1 16 Z"
-                          Stretch="Uniform" Width="22" Height="22"
-                          Fill="{StaticResource Tone2Brush}" />
+                <Button x:Name="UpvoteButton" Style="{StaticResource CardAction}" Click="Upvote_Click"
+                        AutomationProperties.Name="{StaticResource str_vote_up}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path x:Name="UpvoteArrow"
+                              Data="M 12 3 L 23 16 L 15.5 16 L 15.5 22 L 8.5 22 L 8.5 16 L 1 16 Z"
+                              Stretch="Uniform" Width="18" Height="18"
+                              Fill="{StaticResource Tone2Brush}" />
+                        <TextBlock Text="{StaticResource str_vote_up}" Style="{StaticResource MetaTextStyle}"
+                                   FontSize="12" Margin="4,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Button>
                 <TextBlock x:Name="ScoreText"
                            Text="{Binding ScoreText}"
@@ -90,11 +96,16 @@
                            VerticalAlignment="Center"
                            MinWidth="34"
                            TextAlignment="Center" />
-                <Button x:Name="DownvoteButton" Style="{StaticResource CardAction}" Click="Downvote_Click">
-                    <Path x:Name="DownvoteArrow"
-                          Data="M 12 21 L 1 8 L 8.5 8 L 8.5 2 L 15.5 2 L 15.5 8 L 23 8 Z"
-                          Stretch="Uniform" Width="22" Height="22"
-                          Fill="{StaticResource Tone2Brush}" />
+                <Button x:Name="DownvoteButton" Style="{StaticResource CardAction}" Click="Downvote_Click"
+                        AutomationProperties.Name="{StaticResource str_vote_down}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path x:Name="DownvoteArrow"
+                              Data="M 12 21 L 1 8 L 8.5 8 L 8.5 2 L 15.5 2 L 15.5 8 L 23 8 Z"
+                              Stretch="Uniform" Width="18" Height="18"
+                              Fill="{StaticResource Tone2Brush}" />
+                        <TextBlock Text="{StaticResource str_vote_down}" Style="{StaticResource MetaTextStyle}"
+                                   FontSize="12" Margin="4,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Button>
             </StackPanel>
 

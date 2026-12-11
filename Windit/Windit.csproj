@@ -107,6 +107,7 @@
     <Compile Include="Net\HttpService.cs" />
     <Compile Include="Net\AuthService.cs" />
     <Compile Include="Net\WinditApi.cs" />
+    <Compile Include="Net\SearchHtmlParser.cs" />
     <Compile Include="Net\WebSession.cs" />
     <Compile Include="Net\WebFeed.cs" />
     <Compile Include="Net\WebLoginEngine.cs" />

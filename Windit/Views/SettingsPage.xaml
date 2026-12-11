@@ -31,8 +31,7 @@
 
                 <!-- FONT -->
                 <TextBlock Text="{StaticResource str_text_size}" Style="{StaticResource SectionHeaderStyle}" />
-                <Slider x:Name="FontSlider" Minimum="0.85" Maximum="1.30" SmallChange="0.05"
-                        ValueChanged="FontSlider_ValueChanged"
+                <Slider x:Name="FontSlider" ValueChanged="FontSlider_ValueChanged"
                         Foreground="{StaticResource PrimaryBrush}" />
                 <TextBlock x:Name="FontLabel" Style="{StaticResource MetaTextStyle}" />
 

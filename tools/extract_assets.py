@@ -133,14 +133,16 @@ def normalize_hex(value):
         return "#ff000000"
     v = value[1:]
     if len(v) == 3:  # #rgb
-        v = "".join(c * 2 for c in v) + "ff"
-    elif len(v) == 6:
-        v += "ff"
+        v = "ff" + "".join(c * 2 for c in v)
+    elif len(v) == 4:  # #argb
+        v = "".join(c * 2 for c in v)
+    elif len(v) == 6:  # #rrggbb
+        v = "ff" + v
     elif len(v) == 8:
         pass
     else:
         v = (v + "ffffff")[:8]
-    # android uses #aarrggbb, XAML uses #aarrggbb too (both ARGB) -> keep order
+    # Android and XAML both use #aarrggbb; short forms are expanded above.
     return "#" + v.lower()
 
 

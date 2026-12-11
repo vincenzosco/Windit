@@ -83,7 +83,20 @@ namespace Windit.Net
             var outcome = new LoginOutcome();
             try
             {
+                // Sign-out clears the local cookie jar. Re-establish Reddit's
+                // anonymous web session before reading CSRF and posting login.
+                if (!await WebSession.EnsureAsync())
+                {
+                    outcome.Error = "network";
+                    return outcome;
+                }
                 string csrf = WebSession.GetCookie("csrf_token");
+                if (string.IsNullOrEmpty(csrf))
+                {
+                    outcome.Error = "network";
+                    AppLog.W("auth", "web_login_csrf_missing", "login refused because the session has no CSRF token");
+                    return outcome;
+                }
                 var form = new StringBuilder();
                 form.Append("username=").Append(FormEncode(username));
                 form.Append("&password=").Append(FormEncode(password));

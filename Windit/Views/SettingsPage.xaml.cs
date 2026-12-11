@@ -25,7 +25,17 @@ namespace Windit.Views
 
         public SettingsPage()
         {
+            // Ignore ValueChanged notifications while the slider's valid range
+            // is applied; its default value may be clamped to Minimum here.
+            _loading = true;
             InitializeComponent();
+            // decimal slider values must be set in code: the phone's XAML
+            // parser fails to convert them on some regional settings and the
+            // page dies with a RangeBase.Minimum assignment error
+            FontSlider.Minimum = 0.85;
+            FontSlider.Maximum = 1.30;
+            FontSlider.SmallChange = 0.05;
+            _loading = false;
             Util.NativeChrome.Apply(this);
         }
 

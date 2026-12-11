@@ -137,7 +137,16 @@ namespace Windit.Net
             {
                 return null;
             }
-            string body = await RequestAsync(url, accept, null);
+            string body;
+            try
+            {
+                body = await RequestAsync(url, accept, null);
+            }
+            catch (Exception ex)
+            {
+                AppLog.LogException("net", "web_session_get", ex);
+                return null;
+            }
             if (!LooksLikeChallengeOrBlock(body))
             {
                 return body;
@@ -153,7 +162,15 @@ namespace Windit.Net
             {
                 return null;
             }
-            body = await RequestAsync(url, accept, null);
+            try
+            {
+                body = await RequestAsync(url, accept, null);
+            }
+            catch (Exception ex)
+            {
+                AppLog.LogException("net", "web_session_retry", ex);
+                return null;
+            }
             if (LooksLikeChallengeOrBlock(body))
             {
                 // still blocked behind a fresh session: surface an error so
@@ -171,17 +188,7 @@ namespace Windit.Net
         /// </summary>
         private static bool LooksLikeChallengeOrBlock(string body)
         {
-            if (string.IsNullOrEmpty(body))
-            {
-                return false;
-            }
-            return body.IndexOf("js_challenge", StringComparison.Ordinal) >= 0 ||
-                   body.IndexOf("jsc_token", StringComparison.Ordinal) >= 0 ||
-                   body.IndexOf("whoa there, pardner", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                   body.IndexOf("blocked by network security", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                   // the WAF soft-blocks unknown clients with a "Welcome to
-                   // Reddit" landing page instead of the requested content
-                   body.IndexOf("<title>Welcome to Reddit</title>", StringComparison.OrdinalIgnoreCase) >= 0;
+            return SearchHtmlParser.IsChallengeOrBlock(body);
         }
 
         /// <summary>Short human-readable description of a served page (title
@@ -212,6 +219,31 @@ namespace Windit.Net
                 Jar = new CookieContainer();
             }
             SaveCookies();
+        }
+
+        /// <summary>Clears the in-memory and persisted Reddit cookies on logout.</summary>
+        public static void ClearSession()
+        {
+            lock (Sync)
+            {
+                _ready = false;
+                _loaded = true;
+                Jar = new CookieContainer();
+                try
+                {
+                    using (IsolatedStorageFile iso = IsolatedStorageFile.GetUserStoreForApplication())
+                    {
+                        if (iso.FileExists(CookieFile))
+                        {
+                            iso.DeleteFile(CookieFile);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppLog.LogException("cache", "web_cookies_clear", ex);
+                }
+            }
         }
 
         // ------------------------------------------------------------ request
@@ -339,6 +371,13 @@ namespace Windit.Net
         /// Error replies are returned too. Never throws.</summary>
         public static Task<AuthResult> PostFormAsync(string url, string formBody)
         {
+            return PostFormAsync(url, formBody, null);
+        }
+
+        /// <summary>POSTs an authenticated Reddit API form with the session
+        /// cookies and the modhash supplied by /api/me.json.</summary>
+        public static Task<AuthResult> PostFormAsync(string url, string formBody, string modhash)
+        {
             var tcs = new TaskCompletionSource<AuthResult>();
             try
             {
@@ -351,6 +390,10 @@ namespace Windit.Net
                 req.ContentType = "application/x-www-form-urlencoded";
                 TryHeader(req, "Origin", "https://www.reddit.com");
                 TryHeader(req, "Referer", "https://www.reddit.com/");
+                if (!string.IsNullOrEmpty(modhash))
+                {
+                    TryHeader(req, "X-Modhash", modhash);
+                }
                 byte[] payload = Encoding.UTF8.GetBytes(formBody ?? "");
                 TryHeader(req, "Accept-Language",
                     System.Globalization.CultureInfo.CurrentUICulture.Name + ",en;q=0.8");
@@ -575,6 +618,17 @@ namespace Windit.Net
             return false;
         }
 
+        /// <summary>Attaches the current Reddit cookie jar to an HTTP request.
+        /// Call EnsureAsync first so persisted cookies have been loaded.</summary>
+        public static void AttachCookies(HttpWebRequest request)
+        {
+            if (request != null)
+            {
+                request.UserAgent = BrowserUA;
+                request.CookieContainer = Jar;
+            }
+        }
+
         /// <summary>Value of a session cookie, or "" when it is absent.</summary>
         public static string GetCookie(string name)
         {
@@ -618,27 +672,30 @@ namespace Windit.Net
 
         private static void SaveCookies()
         {
-            try
+            lock (Sync)
             {
-                var sb = new StringBuilder();
-                // save stamp first: restored cookies must expire (see LoadCookies)
-                sb.Append("#saved\t").Append(DateTime.UtcNow.Ticks).Append('\n');
-                foreach (Cookie c in Jar.GetCookies(new Uri("https://www.reddit.com")))
+                try
                 {
-                    sb.Append(c.Name).Append('\t').Append(c.Value).Append('\n');
-                }
-                using (IsolatedStorageFile iso = IsolatedStorageFile.GetUserStoreForApplication())
-                {
-                    using (var writer = new StreamWriter(new IsolatedStorageFileStream(CookieFile, FileMode.Create, iso)))
+                    var sb = new StringBuilder();
+                    // save stamp first: restored cookies must expire (see LoadCookies)
+                    sb.Append("#saved\t").Append(DateTime.UtcNow.Ticks).Append('\n');
+                    foreach (Cookie c in Jar.GetCookies(new Uri("https://www.reddit.com")))
                     {
-                        writer.Write(sb.ToString());
+                        sb.Append(c.Name).Append('\t').Append(c.Value).Append('\n');
                     }
+                    using (IsolatedStorageFile iso = IsolatedStorageFile.GetUserStoreForApplication())
+                    {
+                        using (var writer = new StreamWriter(new IsolatedStorageFileStream(CookieFile, FileMode.Create, iso)))
+                        {
+                            writer.Write(sb.ToString());
+                        }
+                    }
+                    AppLog.D("cache", "web_cookies_saved", "web session cookies saved");
                 }
-                AppLog.D("cache", "web_cookies_saved", "web session cookies saved");
-            }
-            catch (Exception ex)
-            {
-                AppLog.LogException("cache", "web_cookies_save", ex);
+                catch (Exception ex)
+                {
+                    AppLog.LogException("cache", "web_cookies_save", ex);
+                }
             }
         }
 

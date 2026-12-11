@@ -3,7 +3,9 @@
 // needed): see docs/BUILD.md for the exact command.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Windit.Json;
+using Windit.Models;
 using Windit.Util;
 using Windit.LogReader;
 
@@ -38,6 +40,53 @@ public static class SmokeTest
         string reser = MiniJson.Serialize(parsed);
         object reparsed = MiniJson.Parse(reser);
         Check(J.Str(reparsed, "b", null) == J.Str(parsed, "b", null), "minijson: serialize roundtrip");
+
+        // ---- Reddit post metadata ---------------------------------------------
+        const string postJson = "{\"data\":{\"id\":\"post123\",\"name\":\"t3_post123\",\"subreddit\":\"windowsphone\",\"author\":\"tester\",\"title\":\"Title\",\"created_utc\":0}}";
+        Post parsedPost = Post.FromJson(MiniJson.Parse(postJson));
+        Check(parsedPost != null && parsedPost.Subwindit == "windowsphone",
+              "post: community comes from Reddit subreddit field");
+        Check(parsedPost != null && parsedPost.MetaLine.IndexOf("r/", StringComparison.Ordinal) < 0,
+              "post: meta line does not duplicate the community prefix");
+        Check(parsedPost != null && parsedPost.MetaLine == "u/tester",
+              "post: omit age when creation time is missing");
+        ListingPage<Post> unavailableFeed = ListingPage<Post>.Unavailable();
+        Check(!unavailableFeed.IsAvailable && unavailableFeed.Items.Count == 0,
+              "feed: unavailable is distinct from a valid empty page");
+
+        // ---- Server-rendered search parsing -----------------------------------
+        const string searchHtml = "<a data-testid='post-title' href='/r/csharp/comments/abc123/title/' aria-label='A &amp; B'>A &amp; B</a>" +
+            "<a href='/r/csharp/'>r/csharp</a><a href='/user/test-user/'>test-user</a>" +
+            "<a rel='next' href='/search/?q=csharp&amp;after=t3_next123'>Next</a>";
+        var searchPosts = Windit.Net.SearchHtmlParser.ParsePosts(searchHtml);
+        Check(searchPosts.Items.Count == 1 && searchPosts.Items[0].Subwindit == "csharp" &&
+              searchPosts.Items[0].Title == "A & B", "search: parse post title and community");
+        Check(searchPosts.After == "t3_next123", "search: parse pagination cursor");
+        Check(searchPosts.Items.Count == 1 && searchPosts.Items[0].MetaLine == "",
+              "search: omit unavailable author and age metadata");
+        const string absoluteSearchHtml = "<a data-testid='post-title' href='https://www.reddit.com/r/csharp/comments/def456/absolute/' aria-label='Absolute result'>Absolute result</a>";
+        var absolutePostResults = Windit.Net.SearchHtmlParser.ParsePosts(absoluteSearchHtml);
+        Check(absolutePostResults.Items.Count == 1 &&
+              absolutePostResults.Items[0].Permalink == "https://www.reddit.com/r/csharp/comments/def456/absolute/",
+              "search: parse absolute Reddit post link without duplicating host");
+        Check(Windit.Net.SearchHtmlParser.ParseCommunities(searchHtml).Items.Count == 1,
+              "search: parse community results");
+        Check(Windit.Net.SearchHtmlParser.ParseUsers(searchHtml).Items.Count == 1 &&
+              Windit.Net.SearchHtmlParser.ParseUsers(searchHtml).Items[0].Name == "test-user",
+              "search: parse hyphenated usernames");
+        const string blockedSearchHtml = "<html><body>jsc_token blocked by network security" +
+            "<a data-testid='post-title' href='/r/csharp/comments/fake123/not-a-result/'>fake result</a></body></html>";
+        var blockedSearchResults = Windit.Net.SearchHtmlParser.ParsePosts(blockedSearchHtml);
+        Check(!blockedSearchResults.IsAvailable && blockedSearchResults.Items.Count == 0,
+              "search: reject challenge HTML instead of parsing fake results");
+        Check(!Windit.Net.SearchHtmlParser.ParseCommunities(blockedSearchHtml).IsAvailable &&
+              !Windit.Net.SearchHtmlParser.ParseUsers(blockedSearchHtml).IsAvailable,
+              "search: challenge marks all result types unavailable");
+        Check(!Windit.Net.SearchHtmlParser.ParsePosts(null).IsAvailable,
+              "search: missing response is unavailable, not empty results");
+        var emptySearchResults = Windit.Net.SearchHtmlParser.ParsePosts("<html><body>No results</body></html>");
+        Check(emptySearchResults.IsAvailable && emptySearchResults.Items.Count == 0,
+              "search: valid empty results are not an error");
 
         // ---- MarkdownLite -------------------------------------------------------
         string text = MarkdownLite.ToPlainText("Hello **bold** and *italic* and `code`\n\n" +
@@ -83,6 +132,12 @@ public static class SmokeTest
         Check((string)back.Data["unicode"] == "\u00e0\u00e8\u00ec\u00f2\u00f9 \u2713 \U0001F600",
               "log: unicode preserved");
         Check(back.TimestampUtc.Year == 2026, "log: timestamp preserved");
+
+        var missingRootWarnings = new List<string>();
+        string missingRoot = Path.Combine(Path.GetTempPath(), "windit-missing-" + Guid.NewGuid().ToString("N"));
+        List<string> missingRootFiles = LogParser.FindLogFiles(missingRoot, missingRootWarnings);
+        Check(missingRootFiles.Count == 0 && missingRootWarnings.Contains(missingRoot),
+              "log: missing scan root is reported as a warning");
 
         LogRecord junk = LogParser.ParseLine("this is not json", "test.jsonl", 2);
         Check(junk != null && junk.Category == "raw" && junk.RawLine.Contains("not json"),

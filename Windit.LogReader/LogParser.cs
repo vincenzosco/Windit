@@ -105,8 +105,16 @@ namespace Windit.LogReader
         public static List<string> FindLogFiles(string folder, List<string> warnings)
         {
             var files = new List<string>();
-            if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+            if (string.IsNullOrEmpty(folder))
             {
+                return files;
+            }
+            if (!Directory.Exists(folder))
+            {
+                if (warnings != null)
+                {
+                    warnings.Add(folder);
+                }
                 return files;
             }
             CollectLogFiles(folder, files, warnings);

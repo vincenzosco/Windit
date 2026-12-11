@@ -202,7 +202,19 @@ namespace Windit.Models
         {
             get
             {
-                return SubwinditPrefixed + "  ·  " + AuthorPrefixed + "  ·  " + CreatedAgo;
+                // The card shows the community on its own line. HTML search
+                // results may not include author or creation time, so omit
+                // absent fields instead of rendering a blank u/ or epoch age.
+                var parts = new List<string>();
+                if (!string.IsNullOrEmpty(Author))
+                {
+                    parts.Add(AuthorPrefixed);
+                }
+                if (CreatedUtc > 0)
+                {
+                    parts.Add(CreatedAgo);
+                }
+                return string.Join("  ·  ", parts);
             }
         }
 
@@ -247,7 +259,7 @@ namespace Windit.Models
             var post = new Post();
             post.Id = J.Str(data, "id", "");
             post.FullName = J.Str(data, "name", "t3_" + post.Id);
-            post.Subwindit = J.Str(data, "subwindit", "");
+            post.Subwindit = J.Str(data, "subreddit", "");
             post.Author = J.Str(data, "author", "");
             post.Title = Windit.Util.TextUtil.HtmlDecode(J.Str(data, "title", ""));
             post.SelfText = MarkdownLiteStrip(J.Str(data, "selftext", ""));
@@ -457,7 +469,7 @@ namespace Windit.Models
             }
             var sub = new Subwindit();
             sub.Id = J.Str(data, "id", "");
-            sub.Name = J.Str(data, "display_name", J.Str(data, "subwindit", ""));
+            sub.Name = J.Str(data, "display_name", J.Str(data, "subreddit", ""));
             sub.Title = Windit.Util.TextUtil.HtmlDecode(J.Str(data, "title", ""));
             sub.PublicDescription = Windit.Util.MarkdownLite.ToPlainText(Windit.Util.TextUtil.HtmlDecode(J.Str(data, "public_description", "")));
             sub.Description = Windit.Util.MarkdownLite.ToPlainText(Windit.Util.TextUtil.HtmlDecode(J.Str(data, "description", "")));
@@ -531,7 +543,19 @@ namespace Windit.Models
     /// <summary>One page of a listing (posts, subwindits or users).</summary>
     public sealed class ListingPage<T>
     {
+        public ListingPage()
+        {
+            IsAvailable = true;
+        }
+
+        public static ListingPage<T> Unavailable()
+        {
+            return new ListingPage<T> { IsAvailable = false };
+        }
+
         public List<T> Items = new List<T>();
         public string After { get; set; }
+        /// <summary>False when the source returned no usable page (e.g. a WAF challenge), not when a valid page has no results.</summary>
+        public bool IsAvailable { get; set; }
     }
 }

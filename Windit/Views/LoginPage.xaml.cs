@@ -118,7 +118,7 @@ namespace Windit.Views
         {
             AppLog.I("auth", "login_token_adopt", "adopting a PC-exchanged access token");
             string name = await FetchMeAsync(token);
-            if (AuthService.AdoptWebLogin(token, 3600, name))
+            if (!string.IsNullOrEmpty(name) && AuthService.AdoptWebLogin(token, 3600, name))
             {
                 FinishAsSignedIn(name ?? AuthService.Username);
                 return;

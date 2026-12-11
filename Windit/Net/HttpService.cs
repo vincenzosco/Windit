@@ -57,15 +57,70 @@ namespace Windit.Net
                 request = (HttpWebRequest)WebRequest.Create(url);
                 request.Method = method;
                 request.AllowAutoRedirect = true;
-                // WP8.1 Silverlight: Accept/User-Agent must go through the typed
-                // properties; the Headers collection rejects them.
+                // WP8.1 Silverlight: Accept/User-Agent/Cookie are restricted
+                // headers. Use the typed properties and the session cookie jar.
                 request.Accept = "application/json";
-                SetHeader(request, "User-Agent", UserAgent);
+                request.UserAgent = UserAgent;
+                bool useWebSessionCookies = false;
+                string bearerAuthorization = null;
                 if (headers != null)
                 {
                     foreach (KeyValuePair<string, string> pair in headers)
                     {
-                        SetHeader(request, pair.Key, pair.Value);
+                        if (string.Equals(pair.Key, "Accept", StringComparison.OrdinalIgnoreCase))
+                        {
+                            request.Accept = pair.Value;
+                        }
+                        else if (string.Equals(pair.Key, "User-Agent", StringComparison.OrdinalIgnoreCase))
+                        {
+                            request.UserAgent = pair.Value;
+                        }
+                        else if (string.Equals(pair.Key, "Cookie", StringComparison.OrdinalIgnoreCase))
+                        {
+                            useWebSessionCookies = true;
+                        }
+                        else if (string.Equals(pair.Key, "Authorization", StringComparison.OrdinalIgnoreCase) &&
+                                 pair.Value != null && pair.Value.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                        {
+                            // Reddit's WAF rejects these bearer calls from this
+                            // client; prefer the logged-in browser session when
+                            // one is available, retaining the token as fallback.
+                            bearerAuthorization = pair.Value;
+                        }
+                        else
+                        {
+                            SetHeader(request, pair.Key, pair.Value);
+                        }
+                    }
+                }
+                bool isOAuthHost = false;
+                Uri requestUri;
+                if (Uri.TryCreate(url, UriKind.Absolute, out requestUri))
+                {
+                    isOAuthHost = string.Equals(requestUri.Host, "oauth.reddit.com",
+                        StringComparison.OrdinalIgnoreCase);
+                }
+                if (isOAuthHost && bearerAuthorization != null)
+                {
+                    // An imported token must be verified against its own
+                    // identity, not silently replaced by another signed-in
+                    // browser session on www.reddit.com.
+                    SetHeader(request, "Authorization", bearerAuthorization);
+                }
+                else if (useWebSessionCookies || bearerAuthorization != null)
+                {
+                    await WebSession.EnsureAsync();
+                    if (!useWebSessionCookies && !string.IsNullOrEmpty(WebSession.GetCookie("reddit_session")))
+                    {
+                        useWebSessionCookies = true;
+                    }
+                    if (useWebSessionCookies)
+                    {
+                        WebSession.AttachCookies(request);
+                    }
+                    else if (bearerAuthorization != null)
+                    {
+                        SetHeader(request, "Authorization", bearerAuthorization);
                     }
                 }
 

@@ -115,7 +115,23 @@ namespace Windit.Net
 
         /// <summary>Returns a valid access token (guest or user), refreshing or
         /// requesting one when needed.</summary>
-        public static async Task<string> EnsureTokenAsync()
+        public static Task<string> EnsureTokenAsync()
+        {
+            return EnsureTokenAsync(true);
+        }
+
+        /// <summary>Returns a valid user token without falling back to an
+        /// installed-client guest token. Use this for account mutations.</summary>
+        public static Task<string> EnsureUserTokenAsync()
+        {
+            if (!HasUser)
+            {
+                return Task.FromResult<string>(null);
+            }
+            return EnsureTokenAsync(false);
+        }
+
+        private static async Task<string> EnsureTokenAsync(bool allowGuest)
         {
             string token = AccessToken;
             if (!string.IsNullOrEmpty(token) && DateTime.UtcNow < ExpiresUtc.AddSeconds(-60))
@@ -147,13 +163,18 @@ namespace Windit.Net
                     result = null;
                 }
             }
-            if (result == null)
+            if (result == null && allowGuest && !HasUser)
             {
                 AppLog.I("auth", "token_guest", "requesting installed_client token");
                 result = await RequestTokenAsync(
                     "grant_type=" + Uri.EscapeDataString("https://oauth.reddit.com/grants/installed_client") +
                     "&device_id=" + Uri.EscapeDataString(DeviceId) +
                     "&scope=read");
+            }
+            if (result == null)
+            {
+                AppLog.W("auth", "user_token_unavailable", "no valid user token; guest fallback is disabled");
+                return null;
             }
 
             if (result.IsSuccess)
@@ -272,6 +293,7 @@ namespace Windit.Net
             settings.Remove(KeyExpiresUtc);
             settings.Remove(KeyUsername);
             settings.Save();
+            WebSession.ClearSession();
             // Purge the offline cache too: cached feeds are personalized per
             // account and must not leak to the next user of this device.
             Windit.Services.CacheService.Clear();
@@ -374,6 +396,23 @@ namespace Windit.Net
         /// answers 403 to Bearer-authenticated API calls from this network,
         /// while cookie-authenticated www.reddit.com calls work and return the
         /// logged-in view.</summary>
+        /// <summary>Bearer headers for a signed-in account. Unlike
+        /// AuthHeaders, this never substitutes a browser cookie or guest token.</summary>
+        public static async Task<Dictionary<string, string>> UserAuthHeadersAsync()
+        {
+            var headers = new Dictionary<string, string>();
+            if (!HasUser)
+            {
+                return headers;
+            }
+            string token = await EnsureUserTokenAsync();
+            if (HasUser && !string.IsNullOrEmpty(token))
+            {
+                headers["Authorization"] = "Bearer " + token;
+            }
+            return headers;
+        }
+
         public static Dictionary<string, string> AuthHeaders()
         {
             var headers = new Dictionary<string, string>();

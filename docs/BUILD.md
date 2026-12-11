@@ -98,14 +98,15 @@ compiler:
 ```powershell
 $REF = "C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5"
 & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /noconfig /langversion:5 /nostdlib+ `
-    /out:test\SmokeTest.exe `
+    /out:"$env:TEMP\WinditSmokeTest.exe" `
     /r:"$REF\mscorlib.dll" /r:"$REF\System.dll" /r:"$REF\System.Core.dll" `
     /r:"$REF\System.Windows.dll" /r:"$REF\PresentationFramework.dll" `
     /r:"$REF\WindowsBase.dll" /r:"$REF\PresentationCore.dll" `
-    test\SmokeTest.cs Windit\Json\MiniJson.cs Windit\Util\MarkdownLite.cs `
+    test\SmokeTest.cs Windit\Json\MiniJson.cs Windit\Models\Models.cs `
+    Windit\Net\SearchHtmlParser.cs Windit\Util\MarkdownLite.cs `
     Windit\Util\Converters.cs Windit.LogReader\LogRecord.cs `
     Windit.LogReader\LogParser.cs
-test\SmokeTest.exe
+& "$env:TEMP\WinditSmokeTest.exe"
 ```
 
 ## Deploy

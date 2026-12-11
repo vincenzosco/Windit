@@ -36,6 +36,7 @@ Progetto di studio: non affiliato a Windit Inc.</sys:String>
     <sys:String x:Key="str_open_logs">apri registri</sys:String>
     <sys:String x:Key="str_system_browser">browser di sistema</sys:String>
     <sys:String x:Key="str_search_btn">cerca</sys:String>
+    <sys:String x:Key="str_search_unavailable">Ricerca temporaneamente non disponibile. Controlla la connessione e riprova.</sys:String>
     <sys:String x:Key="str_client_id_hint">client id dell'app &quot;installed app&quot; registrata su reddit.com/prefs/apps</sys:String>
     <sys:String x:Key="str_link_url">collegamento (URL)</sys:String>
     <sys:String x:Key="str_community">community</sys:String>
@@ -125,6 +126,7 @@ Progetto di studio: non affiliato a Windit Inc.</sys:String>
     <sys:String x:Key="str_feed_loading">Caricamento della front page…</sys:String>
     <sys:String x:Key="str_popular_loading">Caricamento dei post popolari…</sys:String>
     <sys:String x:Key="str_no_posts">Nessun post disponibile.</sys:String>
+    <sys:String x:Key="str_feed_unavailable">Feed temporaneamente non disponibile. Controlla la connessione e riprova.</sys:String>
     <sys:String x:Key="str_post_loading">Caricamento del post…</sys:String>
     <sys:String x:Key="str_post_load_failed">Impossibile caricare il post. Controlla la connessione.</sys:String>
     <sys:String x:Key="str_community_missing">Community non specificata.</sys:String>
@@ -139,4 +141,6 @@ Progetto di studio: non affiliato a Windit Inc.</sys:String>
     <sys:String x:Key="str_font_preview">anteprima: il testo dei post segue questa scala ({0}×)</sys:String>
     <sys:String x:Key="str_cache_cleared">Cache svuotata ({0} KB rimanenti).</sys:String>
     <sys:String x:Key="str_select_log">Seleziona un file di log da esportare.</sys:String>
+    <sys:String x:Key="str_vote_up">Vota su</sys:String>
+    <sys:String x:Key="str_vote_down">Vota giù</sys:String>
 </ResourceDictionary>
